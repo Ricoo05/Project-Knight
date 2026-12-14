@@ -17,6 +17,17 @@ In standby, pinch your index finger to your thumb for just under a second
 to change finishes. Release and repeat. Alloy is red and gold. Ion has the
 strongest cyan hologram effect. Pulse and Frost are also available.
 
+FIT GLOVE
+
+In standby, point with just your index finger. Move the small ring onto
+Fit glove. Touch thumb to index and release to select it. Hold an open palm
+inside the central guide for one second. The camera view is mirrored and the
+armor follows your wrist and joints. Hold a V for 1.5 seconds to start
+Windows control. The glove stays visible in the floating view.
+
+Use the same point, pinch and release gesture on studio buttons. You can
+also enter Windows control directly from standby without fitting the glove.
+
 REACH AND SPEED
 
 The amber rectangle in the small panel represents the entire primary screen.
@@ -30,21 +41,31 @@ tracking updates. The cursor and model can move between camera samples.
 
 ELEMENT LAB
 
-Hold both open palms in view for 1.4 seconds, or select Element lab. This
-disables desktop input. Use one index finger to highlight a cell. Keep still
-for 1.1 seconds, or bring in your second hand and spread both index fingers.
-You can also click a cell.
+In standby, raise your index, middle and ring fingers for 1.2 seconds.
+You can also hold both palms open for 1.4 seconds or select Element lab.
+This disables desktop input. Point at any element or lab button and pinch
+then release, or hold still for just over a second. You can also spread
+both index fingers to inspect the highlighted element.
 
-  Zoom          Vary the distance between your two index fingers.
-  Rotate        Point with one hand and move it, or tilt both hands.
+  Inspect       Point at a sphere and pinch. Freeze stops particle motion.
+                In Nucleus, select a proton or neutron. The map shows its
+                location. Use the arrows to reach buried particles. Select
+                a quark or gluon to read its properties.
+  Orbitals      Use arrows to explore occupied subshells. The colors show
+                wavefunction sign. Select Electron for particle details.
+  Zoom          Spread both index fingers horizontally. With one hand,
+                make an OK sign and open or close the thumb-index gap.
+                Show two fingers to release zoom. Full view hides the HUD.
+  Rotate        Extend index and middle fingers and move your hand.
   Molecule      Hold one open palm for a second when an example is available.
-                Repeat to swap back. The smaller model shows the other view.
-  Back          Hold a fist for about a second. A second fist exits the table.
-                Esc goes back one level. Hand studio leaves the lab.
+                Pinch a constituent atom to open that element.
+  Back          Hold a fist for about a second, or press Esc. Release the
+                fist between steps. Hand studio leaves the lab.
 
-Every cell opens an illustrative model of a neutral atom. The paths show
-electron counts by shell, not physical trajectories. A selected isotope
-determines the neutron count. Molecules are simplified examples.
+Shell paths, particle sizes, nucleon positions, quark and gluon graphics
+are illustrations. Orbital clouds use a hydrogen-like reference model.
+Particle numbers are labels within this model. Every element uses one
+representative isotope and a neutral atom.
 
 CONTROL WINDOWS
 
@@ -58,8 +79,8 @@ indicator means desktop input is enabled. Lower the V after it activates.
   Click         Point at the target first. Touch thumb to index briefly
                 and return to pointing. Repeat twice for a double-click.
 
-  Drag          Point, pinch thumb and index, and hold until the display
-                says Dragging. Move your pinched fingers, then let go.
+  Drag          Point, pinch thumb and index, hold for half a second,
+                then move while pinched. Release to drop.
 
   Right-click   While pointing, briefly touch thumb to middle fingertip.
 
@@ -68,6 +89,8 @@ indicator means desktop input is enabled. Lower the V after it activates.
   App zoom      Pinch index to thumb on both hands. Spread your hands apart
                 or move them together. This sends Ctrl + wheel in apps that
                 support it. Only the built-in lab displays the 3D models.
+                For one hand, open your palm first, then make an OK sign.
+                Keep the other fingers raised as you open or close the gap.
 
   Pause         Show an open palm. Return to pointing to continue.
 

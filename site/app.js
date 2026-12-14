@@ -158,6 +158,9 @@ function createWorker(role,id,cpu=false){
       if(!lab?.active&&!motion.armed&&!mini&&!two){
         fit.sample(one,t);
         const pose=classify(one.world,one.points,one.aspect);
+        if(manual.open&&pose.two){
+          manual.scrollTop=Math.max(0,Math.min(1,(one.points[8].y-.29)/.32))*(manual.scrollHeight-manual.clientHeight);
+        }
         if(aim.update(one,pose,t)){
           motion.reset();motion.until=t+300;
         }

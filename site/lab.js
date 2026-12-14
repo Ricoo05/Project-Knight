@@ -138,6 +138,37 @@ export class Lab{
       this.inspect('orbital',sub<0?undefined:sub);
     }else this.inspect(hit.kind,hit.index);
   }
+  locator(parent){
+    const map=document.createElement('canvas'),ctx=map.getContext('2d');
+    map.width=230;map.height=230;map.className='locator';
+    const {pts,r}=this.model.nuclear;
+    const cloud=pts.map((p,j)=>{
+      const id=this.model.nucleons[j];
+      return {x:p.x*.89+p.z*.456,y:p.y,z:-p.x*.456+p.z*.89,kind:id.kind,index:id.index};
+    }).sort((a,b)=>a.z-b.z);
+    const selected=cloud.find(p=>p.kind===this.kind&&p.index===this.index);
+    const s=94/(Math.max(...pts.map(p=>p.length()))+r);
+    ctx.translate(115,115);
+    for(const p of [...cloud,selected]){
+      const on=p===selected;
+      ctx.beginPath();ctx.arc(p.x*s,-p.y*s,Math.max(5,r*s*.9),0,Math.PI*2);
+      ctx.fillStyle=on?'#fff':p.kind==='neutron'?'#5f92bab0':'#ff663d99';ctx.fill();
+      ctx.lineWidth=1;ctx.strokeStyle='#031321ac';ctx.stroke();
+      if(on){
+        ctx.beginPath();ctx.arc(p.x*s,-p.y*s,Math.max(10,r*s*1.09),0,Math.PI*2);
+        ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+      }
+    }
+    map.title='Selected nucleon in the model';
+    map.setAttribute('aria-label',this.kind+' '+(this.index+1)+' in the schematic nucleus');
+    map.onclick=ev=>{
+      const box=map.getBoundingClientRect();
+      const hit=map.pick(ev.clientX-box.x,ev.clientY-box.y,box);
+      if(hit)this.inspect(hit.kind,hit.index,false);
+    };
+    map.pick=(x,y,box)=>cloud.findLast(p=>Math.hypot(x/box.width*230-115-p.x*s,y/box.height*230-115+p.y*s)<Math.max(6,r*s));
+    parent.append(map);
+  }
   summary(){
     const e=this.chosen,m=this.model.example,n=e.mass-e.z,k=this.kind,i=this.index;
     const left=$('facts'),right=$('analysis');
@@ -233,6 +264,7 @@ export class Lab{
       facts(left,[['Charge',charge],['Spin',spin+' ℏ'],['Rest energy',energy]]);
       if(k==='proton'||k==='neutron'){
         const total=k==='proton'?e.z:n;
+        this.locator(right);
         step(total,name+' '+(i+1)+' / '+total);
         add(left,'p',desc);
         title('VALENCE   /   '+constituents(k).map(v=>v[0]).join(' '));
@@ -333,8 +365,15 @@ export class Lab{
     this.finger=null;
     this.aim.update(h,c,t,{
       dwell:1050,
-      pick:(x,y,target)=>this.detail&&target===$('detail')?this.model.pick(x,y):null,
-      activate:hit=>this.activate(hit),
+      pick:(x,y,target)=>{
+        if(!this.detail)return null;
+        if(target?.classList.contains('locator')){
+          const box=target.getBoundingClientRect(),hit=target.pick(x-box.x,y-box.y,box);
+          return hit?{...hit,locator:true}:null;
+        }
+        return target===$('detail')?this.model.pick(x,y):null;
+      },
+      activate:hit=>hit.locator?this.inspect(hit.kind,hit.index,false):this.activate(hit),
       highlight:hit=>{
         if(hit?.dataset?.z)this.select(elements[+hit.dataset.z-1]);
       }

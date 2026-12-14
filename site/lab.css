@@ -40,6 +40,7 @@ body:not(.inspect) .tile.selected,.tile:hover,.tile.selected small,.tile:hover s
 #facts .labNav{margin-bottom:3.4vh}
 #analysis .labNav{margin-top:2.8vh}
 .stepper{justify-content:space-between;margin:1.1em 0}
+.locator{display:block;height:13.5vh;width:13.5vh;margin:auto;cursor:crosshair;background:radial-gradient(circle,#24506358,transparent 68%);border-radius:50%;border:1px solid #81ddff54}
 #detail .stepper button{font-size:1.65em;width:22%;padding:.12em}
 #detail .mono{color:var(--el);font-size:.8em}
 .mark{display:block;font-size:clamp(50px,min(6.6vw,11.4vh),156px);line-height:1.17;font-weight:500;letter-spacing:-.055em;color:var(--el);text-shadow:0 0 34px #64c8ff40}

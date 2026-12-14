@@ -18,16 +18,18 @@ To create a desktop shortcut, run `.\tools\shortcut.ps1` from the checkout. If t
 
 ## Motion studio
 
+**Try Fit glove** with one hand in view. In standby, point your index finger at the button, touch your thumb to the fingertip, then release. Center an open palm inside the ring for one second. The glove follows the joints in the mirrored video. Hold a V for 1.5 seconds to enable Windows input. The glove stays in the floating view. This is a visual overlay. Alignment depends on camera latency, visibility and estimated depth.
+
 The camera starts when Knight opens. Windows input starts **off**. Show one hand to mirror it and two to animate both. With a single hand in standby, hold an index pinch to cycle the four finishes. If the elbow is outside the image, Knight estimates the forearm direction.
 
 | Intent | Gesture |
 |---|---|
 | Enable desktop control | Hold a V sign with one hand for 1.5 seconds |
 | Move | Point with only the index finger extended and thumb away |
-| Click or drag | Point first, then tap or hold thumb to index |
+| Click or drag | Point first, pinch and release to click. Hold for half a second and move while pinched to drag |
 | Right-click | While pointing, touch thumb to middle fingertip |
 | Scroll | Move two extended fingers up or down |
-| Zoom in compatible apps | Pinch thumb to index on both hands and change the gap between them |
+| Zoom in compatible apps | Pinch with both hands and spread horizontally. With one hand, open your palm, make an OK sign, then vary the thumb–index gap |
 | Toggle keyboard | Hold index, middle and ring fingers up for a second |
 | Pause | Show one open palm |
 | Stop | Hold a fist, remove your hands for two seconds, or press **Esc** |
@@ -40,13 +42,24 @@ The renderer follows the display refresh rate. Camera frames are processed separ
 
 ![All 118 elements in the interactive periodic table](docs/table.png)
 
-Hold **both palms open for 1.4 seconds** or select **Element lab**. This stops desktop input. Point at an element, then hold for 1.1 seconds or spread two index fingers. Move your hands apart to enlarge the model, tilt them to turn it, or rotate with one extended index. Hold one palm open to swap the atom and molecule where an example is available. Hold a fist to go back.
+From standby, hold **index, middle and ring fingers up for 1.2 seconds**, hold both palms open for 1.4 seconds, or select **Element lab**. The lab stops desktop input. Point at a tile or button and pinch, then release. Holding still for about a second also selects it.
 
-![Iron-56 shell model with an iron pentacarbonyl example](docs/iron.png)
+- Pinch a sphere in the model or select **Nucleus**. Pick a proton or neutron, then a valence quark or gluon. The inset highlights the selected nucleon. Arrows cycle through all of them, including hidden ones. Positions and identifiers belong to the model.
+- **Electron orbitals** shows a sampled probability cloud for each occupied subshell. Arrows change subshells. The two colors represent signs of the wavefunction. Select **Electron** for properties. **Element properties** shows the available physical and chemical data.
+- Move two extended fingers on one hand to rotate. Spread two index fingers horizontally to zoom. For one-handed zoom, form an OK sign, then change the horizontal gap between thumb and index. Show a V to end zoom. **Full view** fills the screen and hides panels.
+- Select **Freeze** to stop motion. Hold a fist for 0.8 seconds to go back. Release between steps. With a molecule open, pinch any constituent atom to inspect its element.
+
+![Iron-56 shell model](docs/iron.png)
+
+![Inside an illustrative proton in iron-56](docs/proton.png)
+
+![Oxygen 2p reference orbital](docs/orbital.png)
 
 Each of the 118 elements has a neutral atom model. The nucleus uses a representative isotope and the shells follow the [PubChem periodic table](https://pubchem.ncbi.nlm.nih.gov/periodic-table/). Orbit lines, particle sizes and distances are schematic. Some electron configurations are predictions. Fourteen elements have a related ball-and-stick molecule example. Bond order and scale are simplified. Desktop zoom uses Ctrl + wheel. Other programs do not acquire the lab's 3D models.
 
 ## Development
+
+The hydrogenic reference uses the [radial wavefunction](https://qm.qft.org/wave-mechanics/radial-wavefunctions/) and one angular state (m = 0) at a normalized scale. It omits many-electron interactions. Particle properties use [NIST CODATA](https://physics.nist.gov/cuu/pdf/RevModPhys.97.025002.pdf), [CERN’s Standard Model overview](https://home.cern/science/physics/standard-model/) and [DOE’s quark and gluon overview](https://www.energy.gov/science/doe-explainsquarks-and-gluons). The particle interiors and color conventions are conceptual.
 
 - `knight.pyw` hosts the local WebView and handles Windows input, timeouts and emergency release. `keypanel.py` provides the on-screen keyboard.
 - `site/camera.js` and `site/sensor.js` handle capture and inference. `site/gestures.js`, `site/pointer.js` and `site/duet.js` handle input.
@@ -57,6 +70,13 @@ Each of the 118 elements has a neutral atom model. The nucleus uses a representa
 ```powershell
 node tests/motion.mjs
 node tests/interaction.mjs
+node tests/fit.mjs
+node tests/matter.mjs
+New-Item -ItemType Directory -Force qa
+py -3.13 -I -B knight.pyw gesture
+Get-Content qa/gesture.log -Tail 14
+py -3.13 -I -B knight.pyw fit
+Get-Content qa/fit.log -Tail 2
 ```
 
 ## Local data and credits
