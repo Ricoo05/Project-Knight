@@ -34,7 +34,7 @@ export class Duet{
     }
     if(armed&&!action&&poses.every(p=>p.left<(this.anchor===null?.3:.42))){
       const a=hands[0].points[8],b=hands[1].points[8];
-      const gap=Math.hypot((a.x-b.x)*hands[0].aspect,a.y-b.y);
+      const gap=Math.abs(a.x-b.x)*hands[0].aspect;
       this.anchor??=gap;
       const d=gap-this.anchor;
       if(Math.abs(d)>.052&&t-this.step>90){

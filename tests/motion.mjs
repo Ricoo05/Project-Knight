@@ -31,3 +31,21 @@ for (let [part,max] of [[armKit(),.18],[palmKit(),1.09],[fingerKit(.35,.13,0),.3
  for(let arr of [geo.attributes.position.array,geo.attributes.normal.array])assert(arr.every(Number.isFinite));
 }
 console.log('PASS: geometry bounds, standby lock, hold timing, palette, pointer range, double click, right click, drag + release, loss while dragging, scrolling, keyboard, fist and studio.');
+// A quick tap, a curved-index pinch and a long stationary pinch each click once.
+for(const ms of [16,33,600]){
+  g.enable(true,time);time+=200;
+  doPose(point,1);events.length=0;
+  doPose({...pinch,fist:true,tucked:false},1);
+  if(ms===600)doPose(pinch,11);
+  time+=ms===600?50:ms;
+  g.update({points,side:'Right'},time,{...neutral,open:true});
+  check(['left']);
+}
+g.enable(true,time);time+=200;doPose(point,2);events.length=0;
+doPose({...pinch,fist:true,tucked:true},18);check(['off']);
+g.enable(false,time);time+=500;doPose({three:true},26);check(['lab']);
+g.enable(true,time);time+=200;
+points[4].x=points[8].x;
+const ok={ext:[false,true,true,true],left:.15};
+doPose(ok);points[4].x+=.08;doPose({...ok,left:.9},3);check(['zoom']);
+console.log('PASS: fast and held clicks, no fist click, one-hand zoom and lab entry.');

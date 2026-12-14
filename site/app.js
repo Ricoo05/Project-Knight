@@ -5,11 +5,11 @@ import {REACH,DEFAULT_REACH} from './pointer.js';
 import {Hands,Duet} from './duet.js';
 import {openCamera,sampleFrames} from './camera.js';
 const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)],body=document.body;
-const view=new Gauntlet($('holo')),motion=new Gestures((op,payload)=>op==='palette'?choose((chosen+1)%4):host(op,payload));
+const view=new Gauntlet($('holo')),motion=new Gestures((op,payload)=>op==='palette'?choose((chosen+1)%4):op==='lab'?showLab():host(op,payload));
 const video=$('camera'),names=['Thumb','Index','Middle','Ring','Pinky'];
 const workers={},manual=$('manual'),power=$('power');
 const hands=new Hands(),duet=new Duet((op,payload)=>op==='lab'?showLab():host(op,payload));
-let lab=null,otherPoints=null,pair=0,pairAt=-1000,stopSample,drawStart=0,drawn=0,capture=0;
+let lab=null,otherPoints=null,pair=0,stopSample,drawStart=0,drawn=0,capture=0;
 function reach(value){
   motion.reset();motion.pointer.setReach(value);
   localStorage.setItem('reach',motion.pointer.reach);
@@ -156,11 +156,10 @@ function createWorker(role,id,cpu=false){
       }else{
         if(two){
           if(!pair)motion.reset();
-          pairAt=t;pair=one.points[0].x>two.points[0].x?-1:1;
+          pair=one.points[0].x>two.points[0].x?-1:1;
           info=duet.update(list,t,motion.armed);
-        }else if(t-pairAt<170){
-          info={label:'Tracking',progress:0};
         }else{
+          if(pair)motion.reset();
           duet.reset();pair=0;info=motion.update(one,t);
         }
         const pose=t-armAt<405?arm:null;
