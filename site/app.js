@@ -101,7 +101,7 @@ function status(){
   let a=motion.armed;
   body.classList.toggle('live',live);body.classList.toggle('running',running);
   set('status',live?info.label:mode==='loading'?'Initializing':mode==='error'?'No camera':running?'Show a hand':'Camera off');
-  set('hint',live?(otherPoints?'Hold both palms open to explore the periodic table.':'Hold an index pinch to cycle through the four finishes.'):mode==='loading'?'Starting local vision models.':mode==='error'?'Check camera access and close other camera apps. Then retry.':running?'Show one or both hands to start tracking.':'Turn on the camera to mirror your hands in real time.');
+  set('hint',live?(otherPoints?'Hold both palms open to explore the periodic table.':'Point at a control and pinch to select. Try Fit glove.'):mode==='loading'?'Starting local vision models.':mode==='error'?'Check camera access and close other camera apps. Then retry.':running?'Show one or both hands to start tracking.':'Turn on the camera to mirror your hands in real time.');
   power.querySelector('span').textContent=mode==='loading'?'Starting':running?'Camera on':mode==='error'?'Retry camera':'Start camera';
   set('mode',live?'LIVE MIRROR':running?'SEARCHING':'PREVIEW');
   set('side',live?otherPoints?'BOTH HANDS':motion.side.toUpperCase()+' HAND':running?'SCANNING':'OFFLINE');
@@ -116,7 +116,7 @@ function status(){
     bars[i].style.width=val+'%';values[i].textContent=live?val:'—';
   }
   $('start').querySelector('strong').textContent=motion.hold==='color'?'Next finish':motion.hold==='lab'?'Opening lab':'Hold a V sign';
-  $('start').querySelector('small').textContent=motion.hold==='color'?'Release after the change':'1.5 s to enable control';
+  $('start').querySelector('small').textContent=motion.hold==='color'?'Release after the change':motion.hold==='lab'?'Hold for 1.2 seconds':'1.5 s to enable control';
   if(otherPoints){$('start').querySelector('strong').textContent='Open both palms';$('start').querySelector('small').textContent='1.4 s for element lab'}
   meters.forEach(el=>el.style.width=(live?info.progress*100:0)+'%');
 }
@@ -239,8 +239,15 @@ if(check==='mini'){host('mini')}
 if(check==='typing'){host('mini');host('keys')}
 
 
-if(['table','atom','molecule'].includes(check)){
+if(check==='fit')await (await import('./lab-check.js')).fitCheck(fit,view);
+if(['table','atom','molecule','orbital','nucleus','proton','full','gesture','compactLab'].includes(check)){
   await showLab();
-  if(check!=='table')lab.inspect();
+  if(check==='gesture')await (await import('./lab-check.js')).exercise(lab);
+  else if(check!=='table')lab.inspect();
   if(check==='molecule')lab.switchModel();
+  if(['nucleus','proton','full'].includes(check))lab.inspect('nucleus');
+  if(['proton','full'].includes(check))lab.inspect('proton');
+  if(check==='full')lab.zoomTo(1.75);
+  if(check==='orbital')lab.inspect('orbital');
+  if(check==='compactLab')lab.inspect('properties');
 }

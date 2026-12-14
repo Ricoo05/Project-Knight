@@ -1,6 +1,8 @@
 import {elements} from './elements.js';
 import {Assembly} from './atoms.js';
-import {classify} from './gestures.js';
+import {Aim} from './aim.js';
+import {particles,subshells,constituents} from './matter.js';
+import {classify,thumbSpan} from './gestures.js';
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const hues={'Nonmetal':'#70f7dd','Noble gas':'#cc9dff','Alkali metal':'#ff8364','Alkaline earth metal':'#f5c57c','Metalloid':'#9cd485','Transition metal':'#69d6ff','Post-transition metal':'#93adde','Halogen':'#eb9bc6','Lanthanide':'#76b6ff','Actinide':'#b6a7e8'};
 const markup=`
@@ -12,29 +14,15 @@ const markup=`
   </div>
 </div>
 <div id="detail">
-  <aside class="elementInfo">
-    <button id="returnTable">‹ &nbsp; Periodic table</button>
-    <div class="mono" id="elementFamily"></div>
-    <div id="elementSymbol"></div><h2 id="elementName"></h2>
-    <div id="isotope"></div>
-    <dl><dt>Protons</dt><dd id="protons"></dd><dt>Neutrons</dt><dd id="neutrons"></dd><dt>Electrons</dt><dd id="electrons"></dd></dl>
-    <div class="mono">ELECTRONS PER SHELL</div><div id="shells"></div>
-    <div id="config"></div>
-  </aside>
-  <aside class="pairInfo">
-    <div class="mono" id="companion"></div>
-    <div id="companionArt"></div><h2 id="formula"></h2><div id="species"></div>
-    <button id="swap"></button>
-    <div id="magnify"></div>
-  </aside>
+  <aside class="elementInfo" id="facts"></aside>
+  <aside class="pairInfo" id="analysis"></aside>
   <div class="mono" id="diagram"></div>
 </div>
 <div id="readout"><i></i><span id="labTip"></span><div id="holdBar"></div></div>
-<div class="laser" id="laser0"></div><div class="laser" id="laser1"></div>
 `;
 export class Lab{
   constructor(view,motion){
-    this.view=view;this.motion=motion;this.model=new Assembly(view);
+    this.aim=new Aim(motion.pointer);this.view=view;this.motion=motion;this.model=new Assembly(view);
     this.panel=document.createElement('section');this.panel.id='lab';this.panel.innerHTML=markup;
     document.body.appendChild(this.panel);
     this.chosen=elements[25];this.cells=[];
@@ -43,27 +31,29 @@ export class Lab{
       b.className='tile';b.dataset.z=e.z;b.style.gridArea=e.y+' / '+e.x;
       b.style.setProperty('--tint',hues[e.family]);b.title=e.name;
       b.innerHTML='<small>'+e.z+'</small><strong>'+e.symbol+'</strong>';
-      b.onpointerenter=()=>{if(!this.detail)this.select(e)};
+      b.onpointerenter=()=>{if(!this.detail&&!this.aim.hover)this.select(e)};
       b.onclick=()=>{this.select(e);this.inspect()};
       this.cells.push(b);$('matrix').appendChild(b);
     }
-    $('returnTable').onclick=()=>this.table();
-    $('swap').onclick=()=>this.switchModel();
-    $('detail').addEventListener('wheel',e=>{
-      if(!this.detail)return;
-      this.target=clamp(this.target*Math.exp(-e.deltaY*.0012),.47,1.75);
-    },{passive:true});
+    this.history=[];
+    $('detail').addEventListener('wheel',e=>this.zoomTo(this.target*Math.exp(-e.deltaY*.0015)),{passive:true});
     $('detail').onpointerdown=e=>{
-      if(e.target.closest('aside'))return;this.drag=[e.clientX,e.clientY];
+      if(e.target.closest('aside'))return;
+      this.drag=[e.clientX,e.clientY];this.moved=0;
       $('detail').setPointerCapture(e.pointerId);
     };
     $('detail').onpointermove=e=>{
       if(!this.drag)return;
-      this.rot.y+=(e.clientX-this.drag[0])*.01;this.rot.x+=(e.clientY-this.drag[1])*.01;
+      const x=e.clientX-this.drag[0],y=e.clientY-this.drag[1];
+      this.moved+=Math.hypot(x,y);
+      this.rot.y+=x*.01;this.rot.x+=y*.01;
       this.drag=[e.clientX,e.clientY];
     };
+    $('detail').onpointerup=e=>{
+      if(this.drag&&this.moved<6)this.activate(this.model.pick(e.clientX,e.clientY));
+    };
     $('detail').onlostpointercapture=()=>this.drag=null;
-    window.addEventListener('keydown',e=>{if(this.active&&e.key==='Escape')this.back()});
+    window.addEventListener('keydown',e=>{if(this.active&&e.key==='Escape'&&!e.repeat)this.back()});
   }
   open(){
     this.active=true;this.lock=performance.now()+520;
@@ -72,17 +62,24 @@ export class Lab{
     this.select(this.chosen);this.table();
   }
   close(){
-    this.active=false;this.lost();this.motion.enable(false,performance.now());
+    this.fullView(false);this.active=false;this.lost();this.motion.enable(false,performance.now());
     document.body.classList.remove('labMode','inspect');
     $('labToggle').textContent='Element lab';
     this.view.liveTo=0;this.view.other.liveTo=0;
   }
-  back(){this.detail?this.table():this.close()}
+  back(){
+    if(this.full){this.zoomTo(.91);this.lost();return}
+    if(!this.detail){this.close();return}
+    if(!this.history.length){this.table();return}
+    const old=this.history.pop();
+    this.select(old.element);this.inspect(old.kind,old.index,false);
+    this.rot=old.rot;this.target=old.target;
+  }
   table(){
-    this.detail=false;this.lost();this.lock=performance.now()+500;
+    this.fullView(false);this.history=[];this.detail=false;this.lost();this.lock=performance.now()+450;
     document.body.classList.remove('inspect');
     this.view.r.clear();
-    this.hint='Point to highlight  ·  Hold still or spread two index fingers to inspect  ·  Fist to exit';
+    this.hint='Point at any element  ·  Pinch and release or hold still to inspect  ·  Fist to exit';
     this.tip();
   }
   tip(text,progress=0){
@@ -97,127 +94,262 @@ export class Lab{
     $('chemical').textContent=e.symbol;
     $('fullName').textContent=e.name;$('family').textContent=e.family;
   }
-  inspect(){
-    this.detail=true;this.lost();
-    document.body.classList.add('inspect');
-    const e=this.chosen;
-    this.rot={x:-.12,y:.1,z:-.13};this.target=.91;this.scale=.155;
-    this.model.build(e);this.chemical=false;
-    this.lock=performance.now()+270;
-    $('elementFamily').textContent=e.family.toUpperCase();
-    $('elementSymbol').textContent=e.symbol;$('elementName').textContent=e.name;
-    $('isotope').textContent='Isotope  /  '+e.symbol+'–'+e.mass;
-    $('protons').textContent=e.z;$('neutrons').textContent=e.mass-e.z;$('electrons').textContent=e.z;
-    $('shells').textContent=e.shells.join(' · ');
-    $('config').textContent=e.config;
-    this.caption();
+  fullView(on){
+    if(!!this.full===on)return;
+    this.full=on;
+    document.body.classList.toggle('fullZoom',on);
+    host(on?'fullscreen':'restore');
   }
-  caption(){
-    const m=this.model.example,c=this.chemical;
-    $('companion').textContent=c?'ATOM':m?'MOLECULE':'ATOMIC STRUCTURE';
-    $('companionArt').hidden=!m;
-    $('formula').textContent=c?this.chosen.symbol:m?m.formula:this.chosen.shells.length+' shells';
-    $('species').textContent=c?this.chosen.name:m?m.label:'Neutral atom';
-    $('swap').hidden=!m;
-    $('swap').textContent=c?'Inspect atom':'Inspect molecule';
-    $('diagram').textContent=c?m.formula+'   /   BALL AND STICK':'SHELL MODEL   /   SCHEMATIC ORBITS';
-    this.hint='Spread to zoom  ·  Move one index to rotate'+(m?'  ·  Hold one palm to swap':'')+'  ·  Fist to go back';
-    this.tip();
+  zoomTo(value){
+    if(!this.detail)return;
+    this.target=clamp(value,.47,1.75);
+    this.fullView(this.target>=(this.full?1.56:1.69));
+    if(this.full)this.target=1.75;
+  }
+  inspect(kind='atom',index,save=true,element=this.chosen){
+    if(this.detail&&save){
+      this.history.push({element:this.chosen,kind:this.kind,index:this.index,rot:this.rot,target:this.full?.91:this.target});
+    }
+    const rebuild=!this.detail||element!==this.built;
+    this.select(element);
+    this.detail=true;this.lost();this.fullView(false);
+    document.body.classList.add('inspect');
+    if(rebuild){
+      this.model.build(element);this.built=element;this.subs=subshells(element);
+    }
+    this.kind=kind;
+    this.index=index??(kind==='orbital'?this.subs.length-1:0);
+    this.rot={x:-.12,y:.1,z:kind==='orbital'?.18:-.13};this.target=.91;this.scale=.29;
+    this.model.inspect(kind==='properties'?'atom':kind,this.subs[this.index]);
+    this.lock=performance.now()+320;
+    this.summary();
   }
   switchModel(){
     if(!this.model.example)return;
-    this.chemical=!this.chemical;this.target=.91;this.scale=.3;this.caption();
+    if(this.kind==='molecule')this.back();
+    else if(this.kind==='atom')this.inspect('molecule');
   }
-  lost(){
-    this.span=null;this.finger=null;this.gaze=null;this.held=null;this.lastInput=0;
-    this.cursor=null;this.twist=null;
-    $('laser0').hidden=$('laser1').hidden=true;
+  activate(hit){
+    if(!hit)return;
+    if(hit.kind==='atom')this.inspect('atom',0,true,elements.find(e=>e.symbol===hit.symbol));
+    else if(hit.kind==='orbital'){
+      let left=hit.index;
+      const sub=this.subs.findIndex(s=>s.n===hit.shell&&(left-=s.count)<0);
+      this.inspect('orbital',sub<0?undefined:sub);
+    }else this.inspect(hit.kind,hit.index);
+  }
+  summary(){
+    const e=this.chosen,m=this.model.example,n=e.mass-e.z,k=this.kind,i=this.index;
+    const left=$('facts'),right=$('analysis');
+    left.replaceChildren();right.replaceChildren();
+    function add(parent,tag,txt,cls=''){
+      const node=document.createElement(tag);node.textContent=txt;node.className=cls;parent.append(node);return node;
+    }
+    function button(parent,label,func,cls=''){
+      const b=add(parent,'button',label,cls);b.onclick=func;return b;
+    }
+    const facts=(parent,rows)=>{
+      const dl=add(parent,'dl','');
+      for(const [key,value,unit=''] of rows){
+        if(value==null||value==='')continue;
+        add(dl,'dt',key);add(dl,'dd',value+unit);
+      }
+    };
+    const step=(count,label)=>{
+      const row=add(right,'div','','stepper');
+      const change=d=>this.inspect(k,(i+d+count)%count,false);
+      if(count>1)button(row,'‹',()=>change(-1));
+      add(row,'span',label,'mono');
+      if(count>1)button(row,'›',()=>change(1));
+    };
+    const link=(label,kind,index)=>button(right,label,()=>this.inspect(kind,index),'jump '+kind);
+    const note=text=>add(right,'p',text);
+    const title=text=>add(right,'div',text,'mono');
+    const identity=(category,symbol,name,subtitle)=>{
+      add(left,'div',category,'mono');
+      add(left,'strong',symbol,'mark');
+      add(left,'h2',name);
+      add(left,'div',subtitle,'subtitle');
+    };
+    const nav=add(left,'div','','labNav');
+    if(this.history.length)button(nav,'‹ Back',()=>this.back());
+    button(nav,'Periodic table',()=>this.table());
+    let diagram='';
+    const iso=e.symbol+'–'+e.mass;
+    if(k==='atom'||k==='properties'||k==='nucleus'){
+      identity(e.family.toUpperCase(),e.symbol,e.name,'Isotope  /  '+iso+'   ·   Period '+e.period);
+      const counts=[['Protons',e.z],['Neutrons',n]];
+      if(k!=='nucleus')counts.push(['Electrons',e.z]);
+      else counts.push(['Nuclear charge','+'+e.z+' e']);
+      facts(left,counts);
+      if(k==='nucleus'){
+        add(left,'div','NEUTRON / PROTON','mono');add(left,'h3',(n/e.z).toFixed(3));
+        title('NUCLEUS   /   A = '+e.mass);
+        note('Pinch a visible sphere to isolate it. Use the arrows inside a particle view to reach even the ones buried in the core.');
+        link('Proton   ·   '+e.z,'proton');
+        if(n)link('Neutron   ·   '+n,'neutron');
+        facts(right,[['Valence u',2*e.z+n],['Valence d',e.z+2*n]]);
+        diagram='NUCLEONS   /   EXPANDED SCHEMATIC';
+      }else{
+        add(left,'div','ELECTRONS PER SHELL','mono');
+        add(left,'h3',e.shells.join(' · '));
+        add(left,'div',e.config,'config');
+        diagram='SHELL COUNTS   /   SCHEMATIC PATHS';
+        if(k==='properties'){
+          title('ELEMENT DATA   /   PUBCHEM');
+          facts(right,[['Weight',e.weight],['State',e.state],['Atomic radius',e.radius,' pm'],['Ionization',e.ionization,' eV'],['Affinity',e.affinity,' eV'],['Pauling χ',e.negative],['Melting',e.melt,' K'],['Boiling',e.boil,' K'],['Discovery',e.discovered]]);
+          if(e.oxidation)note('Oxidation states   '+e.oxidation);
+        }else{
+          title('INSPECT   /   '+iso);
+          link('Nucleus','nucleus');
+          link('Electron orbitals','orbital');
+          link('Element properties','properties');
+          if(m)link(m.formula+'   ·   Molecule','molecule');
+          facts(right,[['Atomic no.',e.z],['State',e.state],['Ionization',e.ionization,' eV']]);
+        }
+      }
+    }else if(k==='molecule'){
+      identity('MOLECULE',m.formula,m.label,'Ball and stick');
+      left.querySelector('.mark').classList.add('formula');
+      title('CONSTITUENT ATOMS');
+      for(const s of new Set(m.atoms.map(a=>a[0]))){
+        const atom=elements.find(o=>o.symbol===s);
+        button(right,atom.name+'   × '+m.atoms.filter(a=>a[0]===s).length,()=>this.inspect('atom',0,true,atom),'jump');
+      }
+      note('Pinch any sphere to open its element as a neutral atom.');
+      diagram='MOLECULAR GEOMETRY   /   SIMPLIFIED BONDS';
+    }else if(k==='orbital'){
+      const sub=this.subs[i];
+      identity(iso+'   /   ELECTRONS',sub.label,'Orbital study','Hydrogen-like reference');
+      facts(left,[['Subshell count',sub.count],['Capacity',2*(2*sub.l+1)],['Principal n',sub.n],['Angular ℓ',sub.l],['Magnetic m',0],['Radial nodes',sub.n-sub.l-1],['Angular nodes',sub.l]]);
+      title('OCCUPIED SUBSHELLS');
+      step(this.subs.length,sub.label+'   /   '+(i+1)+' of '+this.subs.length);
+      note('Point density represents probability. Cyan and amber show opposite signs of the wavefunction. Nodes separate the lobes or radial regions.');
+      link('Electron','electron');
+      diagram='|ψ|²   /   ONE ORIENTATION   /   NORMALIZED SCALE';
+    }else{
+      const [name,symbol,family,charge,spin,energy,desc]=particles[k];
+      identity(iso+'   /   '+family.toUpperCase(),symbol,name,'Particle properties');
+      facts(left,[['Charge',charge],['Spin',spin+' ℏ'],['Rest energy',energy]]);
+      if(k==='proton'||k==='neutron'){
+        const total=k==='proton'?e.z:n;
+        step(total,name+' '+(i+1)+' / '+total);
+        add(left,'p',desc);
+        title('VALENCE   /   '+constituents(k).map(v=>v[0]).join(' '));
+        constituents(k).forEach((v,j)=>link(particles[v][0]+'   '+(j+1),v,j));
+        link('Gluons','gluon');
+        diagram='QUARK CONTENT   /   CONCEPTUAL VIEW';
+      }else{
+        title('STANDARD MODEL');
+        note(desc);
+        note('This is an elementary particle. The graphic is symbolic. No internal structure has been established.');
+        diagram='ELEMENTARY PARTICLE   /   SYMBOLIC VIEW';
+      }
+    }
+    const tools=add(right,'div','','labNav');
+    const freeze=button(tools,this.frozen?'Resume':'Freeze',()=>{this.frozen=!this.frozen;freeze.textContent=this.frozen?'Resume':'Freeze'});
+    button(tools,'Full view',()=>this.zoomTo(1.75));
+    $('diagram').textContent=diagram;
+    this.hint='Point and pinch to select  ·  V to rotate  ·  Spread horizontally to zoom  ·  Fist to go back';
     this.tip();
   }
-  input(hands,t){
+  lost(){
+    this.span=this.finger=this.solo=this.held=null;this.lastInput=0;
+    this.aim.reset();this.tip();
+  }
+  adjust(gap,gain){
+    if(this.span==null){this.span=gap;this.startScale=this.target;return}
+    const value=this.startScale+(gap-this.span)*gain;
+    this.zoomTo(value);
+    if(value>=1.75||value<=.47){this.span=gap;this.startScale=this.target}
+  }
+  input(hands,t,poses=hands.map(h=>classify(h.world,h.points,h.aspect))){
     if(t<this.lock)return;
-    const poses=hands.map(h=>classify(h.world));
+    if(!hands.length){this.lost();return}
     if(t-this.lastInput>260)this.lost();
     this.lastInput=t;
-    const two=hands.length===2;
-    const action=poses.some(p=>p.fist)?'back':!two&&poses[0].open&&this.detail&&this.model.example?'swap':'';
+    const pair=hands.length===2&&poses.every(c=>c.ext[0]&&!c.open||c.left<.32&&!c.tucked);
+    const previous=hands.findIndex(hand=>hand.side===this.side);
+    const active=!pair&&previous>=0&&(this.aim.down||this.aim.hover&&poses[previous].left<.44)?previous:
+      !pair&&poses.length===2&&(!poses[0].ext[0]||poses[0].open)&&poses[1].point?1:0;
+    const h=hands[active],c=poses[active],p=h.points[8];
+    if(pair!==this.pair||this.side!==h.side){
+      this.pair=pair;this.side=h.side;
+      this.span=this.solo=this.finger=null;this.aim.reset();
+    }
+    const back=poses.some(v=>v.fist&&(v.tucked||v.left>.43||!this.aim.down&&!this.aim.hover&&!this.solo));
+    const swap=!pair&&hands.length===1&&c.open&&!this.solo&&!this.full&&this.detail&&this.model.example&&['atom','molecule'].includes(this.kind);
+    const action=back?'back':swap?'swap':'';
+    if(!action)this.latched=false;
     if(action!==this.held){this.held=action;this.since=t}
     if(action){
-      const progress=(t-this.since)/(action==='swap'?1000:850);
-      this.tip(action==='swap'?'Switching model':this.detail?'Returning to table':'Leaving the lab',progress);
-      this.finger=null;this.span=null;this.gaze=null;
+      this.finger=this.span=this.solo=null;this.aim.reset();
+      if(this.latched)return;
+      const progress=(t-this.since)/(back?800:1050);
+      this.tip(back?'Going back':'Switching model',progress);
       if(progress>=1){
-        if(action==='back')this.back();
-        else if(!this.latched){this.switchModel();this.latched=true}
-        this.lock=t+490;
+        this.latched=true;
+        if(back)this.back();else this.switchModel();
+        this.lock=t+370;
       }
       return;
     }
-    this.latched=false;
-    const positions=hands.map(h=>{
-      const tip=h.points[8];
-      const p=this.motion.pointer.map(tip);
-      return {x:clamp(p.x,0,1),y:clamp(p.y,0,1),a:1-tip.x,b:tip.y};
-    });
-    $('laser1').hidden=!two;
-    positions.forEach((p,i)=>{
-      const l=$('laser'+i);l.hidden=false;
-      l.style.left=100*(two?p.a:p.x)+'%';l.style.top=100*(two?p.b:p.y)+'%';
-    });
-    const [p,q]=positions;
-    if(two){
-      this.gaze=this.finger=null;
-      const dx=(p.a-q.a)*hands[0].aspect,dy=p.b-q.b;
-      const d=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
-      if(this.span===null){
-        this.span=d;this.startScale=this.target;this.twist=angle;this.baseRot=this.rot?.z||0;
-      }
-      if(!this.detail){
-        this.span=Math.min(d,this.span);
-        this.tip('Spread to inspect '+this.chosen.name,(d-this.span)/.129);
-        if(d-this.span>.129)this.inspect();
+    if(pair){
+      this.aim.reset();this.finger=null;
+      const gap=Math.abs(hands[0].points[8].x-hands[1].points[8].x)*h.aspect;
+      if(this.detail){
+        this.adjust(gap,3.45);
+        this.tip('Move horizontally to zoom');
       }else{
-        this.target=clamp(this.startScale+(d-this.span)*1.68,.47,1.75);
-        this.rot.z=this.baseRot+Math.atan2(Math.sin(this.twist-angle),Math.cos(this.twist-angle));
-        this.tip('Move hands together or apart to zoom  ·  Tilt to rotate');
+        this.span=Math.min(gap,this.span??gap);
+        this.tip('Spread to inspect '+this.chosen.name,(gap-this.span)/.13);
+        if(gap-this.span>.13)this.inspect();
       }
+      return;
+    }
+    const ok=c.ext[1]&&c.ext[2]&&c.ext[3];
+    if(this.detail&&!this.aim.down&&!c.tucked&&
+      (this.solo||c.left<.32&&(ok||!this.aim.hover)||this.full&&c.point&&thumbSpan(h)>.65)){
+      this.finger=null;this.aim.reset();
+      this.solo??={palm:Math.max(.055,Math.hypot((h.points[0].x-h.points[9].x)*h.aspect,h.points[0].y-h.points[9].y))};
+      this.adjust(Math.abs(h.points[4].x-p.x)*h.aspect/this.solo.palm,1.34);
+      if(c.two||(!ok&&c.left>.5&&!c.point)){this.solo=this.span=null}
+      else if(!ok&&c.point&&c.left>.49){
+        this.solo.end??=t;
+        if(t-this.solo.end>650)this.solo=this.span=null;
+      }
+      this.tip('Open or close thumb and index horizontally  ·  V to release zoom');
       return;
     }
     this.span=null;
-    if(!this.detail){
-      if(!poses[0].ext[0]){
-        this.gaze=null;this.tip();return;
+    if(this.detail&&c.two){
+      this.aim.reset();
+      if(this.finger){
+        this.rot.y+=(this.finger.x-p.x)*8.4;
+        this.rot.x+=(p.y-this.finger.y)*6.3;
       }
-      if(!this.cursor)this.cursor={x:p.x,y:p.y};
-      this.cursor.x+=.64*(p.x-this.cursor.x);this.cursor.y+=.64*(p.y-this.cursor.y);
-      const bounds=$('matrix').getBoundingClientRect();
-      const x=Math.floor((innerWidth*this.cursor.x-bounds.x)*18/bounds.width)+1;
-      const y=Math.floor((innerHeight*this.cursor.y-bounds.y)*9/bounds.height)+1;
-      const item=elements.find(e=>e.x===x&&e.y===y);
-      if(!item){this.gaze=null;this.tip();return}
-      if(this.gaze!==item){
-        this.gaze=item;this.timer=t;this.select(item);
-      }
-      const v=(t-this.timer)/1100;
-      this.tip('Hold to inspect '+item.name+'  ·  or spread both index fingers',v);
-      if(v>=1)this.inspect();
-    }else{
-      if(poses[0].ext[0]||poses[0].left<.32){
-        if(this.finger){
-          this.rot.y+=(p.a-this.finger.a)*8.4;
-          this.rot.x+=(p.b-this.finger.b)*6.3;
-        }
-        this.finger=p;
-      }else this.finger=null;
-      this.tip();
+      this.finger=p;this.tip('Rotating  ·  Point to select');return;
     }
+    this.finger=null;
+    this.aim.update(h,c,t,{
+      dwell:1050,
+      pick:(x,y,target)=>this.detail&&target===$('detail')?this.model.pick(x,y):null,
+      activate:hit=>this.activate(hit),
+      highlight:hit=>{
+        if(hit?.dataset?.z)this.select(elements[+hit.dataset.z-1]);
+      }
+    });
+    const hit=this.aim.hover;
+    if(this.aim.down)this.tip('Release to select');
+    else if(hit?.dataset?.z)this.tip('Pinch or hold for '+this.chosen.name);
+    else if(hit?.kind)this.tip('Pinch to inspect   /   '+(hit.symbol||particles[hit.kind]?.[0]||hit.kind)+(hit.index==null?'':'   '+(hit.index+1)));
+    else this.tip();
   }
   frame(time,dt){
     if(!this.detail)return;
-    this.scale+=(this.target-this.scale)*(1-Math.exp(-dt*12));
-    if(!this.finger&&!this.drag&&this.span===null)this.rot.y+=dt*.19;
-    const msg=(this.scale/.91).toFixed(2)+'×  /  ZOOM';
-    if($('magnify').textContent!==msg)$('magnify').textContent=msg;
-    this.model.frame(time/1000,this.scale,this.rot,this.chemical);
+    this.scale+=(this.target-this.scale)*(1-Math.exp(-dt*13));
+    const paused=!!(this.frozen||this.aim.hover?.kind||this.aim.down);
+    if(!paused&&!this.finger&&!this.drag&&this.span===null&&!this.full&&this.kind!=='orbital')this.rot.y+=dt*.16;
+    this.model.frame(time/1000,this.scale,this.rot,this.kind==='molecule',paused);
   }
 }

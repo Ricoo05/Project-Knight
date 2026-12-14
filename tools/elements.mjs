@@ -30,7 +30,9 @@ for(const {Cell:row} of source){
     if(x<=17)y=period+2;
     else x-=14;
   }
-  elements.push({z,symbol,name,family:row[15],config,shells,mass:masses[z-1],x,y,period});
+  const [weight,negative,radius,ionization,affinity,oxidation,state,melt,boil,discovered]=[3,6,7,8,9,10,11,12,13,16].map(i=>row[i]);
+  elements.push({z,symbol,name,family:row[15],config,shells,mass:masses[z-1],x,y,period,
+    weight,negative,radius,ionization,affinity,oxidation,state,melt,boil,discovered});
 }
 assert.equal(new Set(elements.map(e=>e.x+','+e.y)).size,118);
 fs.writeFileSync(new URL('../site/elements.js',import.meta.url),'// Derived from PubChem. See tools/elements.mjs.\nexport const elements=[\n'+elements.map(e=>'  '+JSON.stringify(e)).join(',\n')+'\n];\n');

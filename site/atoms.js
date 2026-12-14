@@ -1,4 +1,5 @@
 import * as T from './lib/three.module.min.js';
+import {interior,electronCloud} from './matter.js';
 
 const tau=2*Math.PI;
 const swatch={H:0xd9f5ff,C:0x547696,N:0x428cff,O:0xff4937,F:0x50e6aa,Cl:0x72f782,Br:0xd85d32,I:0xd884ff,S:0xffbf28,B:0xfa9776,Si:0xd49e72,P:0xff7d29,Fe:0xee7438,Xe:0x59cdfd};
@@ -63,7 +64,9 @@ export class Assembly{
       let light=new T.DirectionalLight(color,intensity);light.position.set(x,y,z);this.scene.add(light);
     }
     this.halo=haloMap();
-    this.sphere=new T.SphereGeometry(1,24,18);
+    this.sphere=new T.SphereGeometry(1,32,24);
+    this.ray=new T.Raycaster();
+    this.ray.params.Line.threshold=.055;
     this.ballMaterial=new T.MeshPhysicalMaterial({roughness:.31,metalness:.32,clearcoat:.65});
     this.electronMaterial=new T.MeshBasicMaterial({color:0xe0ffff,toneMapped:false});
     this.beams=new T.MeshStandardMaterial({color:0x88ccdb,metalness:.45,roughness:.35});
@@ -89,24 +92,46 @@ export class Assembly{
       obj.setMatrixAt(i,new T.Matrix4().makeScale(r,r,r).setPosition(p));
       obj.setColorAt(i,new T.Color(colors[i]));
     });
-    parent.add(obj);
+    parent.add(obj);return obj;
+  }
+  register(mesh,items){
+    mesh.userData.items=items;this.picks.push(mesh);
+  }
+  pick(x,y){
+    if(!this.main)return;
+    this.ray.setFromCamera({x:2*x/innerWidth-1,y:1-2*y/innerHeight},this.view.cam);
+    const hits=this.ray.intersectObjects(this.picks.filter(obj=>{
+      for(let node=obj;node;node=node.parent)if(node===this.main)return true;
+      return false;
+    }),false);
+    const h=hits.find(v=>v.object.isInstancedMesh)||hits[0];
+    return h?.object.userData.items[h.instanceId??0];
+  }
+  clear(group){
+    group.traverse(o=>{
+      if(o.isInstancedMesh)o.dispose();
+      if(o.geometry&&o.geometry!==this.sphere&&!o.isSprite)o.geometry.dispose();
+      if(o.isLine||o.isSprite||o.isPoints)o.material.dispose();
+    });
+    group.clear();
   }
   build(el){
-    this.root.traverse(o=>{
-      if(o.isInstancedMesh)o.dispose();
-      if(o.geometry&&o.geometry!==this.sphere)o.geometry.dispose();
-      if(o.isLine||o.isSprite)o.material.dispose();
-    });
-    this.root.clear();
+    this.clear(this.root);
+    this.main=null;this.picks=[];
+    this.focus=new T.Group();this.root.add(this.focus);
     this.atomic=new T.Group();this.chemical=new T.Group();this.core=new T.Group();
     this.root.add(this.atomic,this.chemical);this.atomic.add(this.core);
     this.orbits=[];
-    const pts=cluster(el.mass),colors=[],r=.18/Math.pow(el.mass,.236);
+    const pts=cluster(el.mass),colors=[],r=.19/Math.pow(el.mass,.236);
+    let protons=0,neutrons=0;
+    this.nucleons=[];
     for(let i=0;i<el.mass;i++){
       colors.push(Math.floor((i+1)*el.z/el.mass)>Math.floor(i*el.z/el.mass)?0xff5728:0x5f92ba);
+      this.nucleons.push(colors[i]===0xff5728?{kind:'proton',index:protons++}:{kind:'neutron',index:neutrons++});
       pts[i].multiplyScalar(r*1.378);
     }
-    this.balls(this.core,pts,colors,pts.map(()=>r));
+    this.nuclear={pts,colors,r};
+    this.register(this.balls(this.core,pts,colors,pts.map(()=>r)),pts.map(()=>({kind:'nucleus'})));
     this.light(this.atomic,0xff541a,1.44,.39);
     const n=el.shells.length;
     el.shells.forEach((num,i)=>{
@@ -120,6 +145,7 @@ export class Assembly{
       const motion=new T.Group();ring.add(motion);
       const electrons=new T.InstancedMesh(this.sphere,this.electronMaterial,num);
       motion.add(electrons);
+      this.register(electrons,Array.from({length:num},(_,index)=>({kind:'orbital',shell:i+1,index})));
       const size=num<10?.033:.021;
       for(let j=0;j<num;j++){
         const angle=tau*j/num;
@@ -139,7 +165,8 @@ export class Assembly{
       const k=1.14/Math.max(...coords.map(q=>q.length()));
       coords.forEach(p=>p.multiplyScalar(k));
       const radii=this.example.atoms.map(([s])=>el.symbol==='Fe'?(s==='Fe'?.26:.155):s==='H'?.205:.27);
-      this.balls(this.chemical,coords,this.example.atoms.map(([s])=>swatch[s]),radii);
+      const atoms=this.balls(this.chemical,coords,this.example.atoms.map(([s])=>swatch[s]),radii);
+      this.register(atoms,this.example.atoms.map(([symbol],index)=>({kind:'atom',symbol,index})));
       for(let [a,b] of this.example.bonds){
         let d=coords[b].clone().sub(coords[a]);
         let rod=new T.Mesh(new T.CylinderGeometry(.049,.049,d.length(),18),this.beams);
@@ -149,22 +176,41 @@ export class Assembly{
       }
       this.light(this.chemical,0x42c8ff,2,.28);
     }
+    this.basePicks=this.picks.length;
   }
-  frame(t,scale,rot,moleculeMode){
+  inspect(kind,sub){
+    this.clear(this.focus);this.picks.length=this.basePicks;this.main=null;
+    this.kind=kind;
+    if(kind==='nucleus'){
+      const {pts,colors,r}=this.nuclear;
+      const k=1.3/(Math.max(...pts.map(p=>p.length()))*1.21+r);
+      const mesh=this.balls(this.focus,pts.map(p=>p.clone().multiplyScalar(1.21*k)),colors,pts.map(()=>k*r));
+      this.register(mesh,this.nucleons);
+      this.light(this.focus,0xff663d,3.3,.32);
+    }else if(kind==='orbital')electronCloud(this.focus,sub);
+    else if(!['atom','molecule'].includes(kind))interior(this,this.focus,kind);
+  }
+  frame(t,scale,rot,moleculeMode,paused=false){
     this.cloud.rotation.set(.13*t,.047*t,.012*t);
     this.cloud.scale.setScalar(.85+scale*.21);
+    this.cloud.material.opacity=this.kind==='orbital'?.09:.42;
+    this.clock=(this.clock||0)+(paused?0:Math.min(.1,t-(this.lastTime??t)));
+    this.lastTime=t;
+    t=this.clock;
     this.core.rotation.set(t*.14,t*.36,t*.019);
     this.orbits.forEach(({motion,ring,speed},i)=>{
       motion.rotation.z=t*speed+i*1.312;
       ring.rotation.z=i*1.23+.077*t;
     });
-    const main=moleculeMode?this.chemical:this.atomic,aux=moleculeMode?this.atomic:this.chemical;
-    main.position.set(0,0,0);main.scale.setScalar(scale);
+    const focus=this.focus.children.length>0;
+    this.chemical.visible=this.atomic.visible=this.focus.visible=false;
+    const main=this.main=focus?this.focus:moleculeMode?this.chemical:this.atomic;
+    const cam=this.view.cam,half=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.min(1,cam.aspect));
+    const radius=focus?(this.kind==='orbital'?1.5:1.31):moleculeMode?1.41:this.orbits.length===1?1.19:1.46;
+    const fit=.966*cam.position.z*Math.sin(half)/radius;
+    this.factor=scale<=.91?scale:.91+(fit-.91)*((scale-.91)/.84);
+    main.position.set(0,0,0);main.scale.setScalar(this.factor);
     main.rotation.set(rot.x,rot.y,rot.z,'YXZ');main.visible=true;
-    aux.visible=!!this.example&&innerWidth>910;
-    aux.position.set(this.view.cam.aspect*1.56,.31,0);
-    aux.scale.setScalar(.212);
-    aux.rotation.set(.26*Math.sin(t),t*.74,.3);
     const r=this.view.r;
     this.scene.environment=this.view.sc.environment;
     this.scene.environmentIntensity=.62;

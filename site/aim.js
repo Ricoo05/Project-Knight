@@ -32,7 +32,7 @@ export class Aim{
     if(c.left<.335&&this.hover&&t-this.last<245){
       this.down=this.hover;this.began=t;this.dot.classList.add('pressed');return true;
     }
-    if(!c.ext[0]||c.left<.43||c.open||c.three||c.two){
+    if(!c.ext[0]||c.left<.47||c.open||c.three||c.two){
       if(t-this.last>225)this.reset();
       return !!this.hover&&c.left<.43;
     }

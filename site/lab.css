@@ -11,7 +11,7 @@ body.labMode #lab{display:block;position:absolute;inset:var(--top) 0 0;width:100
 .tile:before{content:'';position:absolute;top:-1px;left:-1px;width:24%;height:2px;background:var(--tint);opacity:.64}
 .tile small{position:absolute;top:5%;left:8%;margin:0;color:var(--tint);font:clamp(8px,min(.72vw,1.15vh),13px) Plex;opacity:.86}
 .tile strong{font-size:clamp(12px,min(1.53vw,2.61vh),33px);font-weight:500;padding-top:.35em;line-height:1}
-.tile.selected,.tile:hover,.tile.selected small,.tile:hover small{color:#03111d}
+body:not(.inspect) .tile.selected,.tile:hover,.tile.selected small,.tile:hover small{color:#03111d}
 .tile.selected,.tile:hover{transform:translateZ(20px) scale(1.12);z-index:2;border-color:#fff9;background:var(--tint);box-shadow:0 0 30px color-mix(in srgb,var(--tint) 47%,transparent),0 5px 0 #236481}
 .series{font-size:min(.93vw,1.3vh);display:grid;place-content:center;letter-spacing:0;color:#83bac7;border:1px dashed #91d6e94d}
 .ln{grid-area:6 / 3}.ac{grid-area:7 / 3}
@@ -25,29 +25,44 @@ body.labMode #lab{display:block;position:absolute;inset:var(--top) 0 0;width:100
 #holdBar{position:absolute;height:2px;background:#55e8ff;bottom:0;left:0;transition:width 80ms linear}
 #detail{position:absolute;inset:0;touch-action:none;cursor:grab}
 #detail:active{cursor:grabbing}
-#detail aside{position:absolute;width:18vw;top:44%;transform:translateY(-50%);cursor:default}
+#detail aside{position:absolute;width:20.5vw;top:45%;transform:translateY(-50%);cursor:default;font-size:clamp(12px,min(1.03vw,1.86vh),21px);text-align:left}
 .elementInfo{left:var(--m)}
-.pairInfo{right:var(--m);text-align:center}
-#detail button{padding:.71rem 1.1rem;border:1px solid #66dcfb60;font-size:.84rem;color:var(--acc);background:#062233d6}
-#detail button:hover{background:#17374c}
-#detail button[hidden]{display:none}
-#returnTable{margin-bottom:4.6vh}
-#elementFamily{color:var(--el)}
-#elementSymbol{font-size:clamp(62px,min(7vw,12.4vh),155px);line-height:1.16;font-weight:500;letter-spacing:-.06em;color:var(--el);text-shadow:0 0 34px #64c8ff40}
-#isotope,#species{color:#a9c2d1;font-size:.91rem;margin-top:.4rem}
-#detail dl{display:grid;grid-template-columns:1fr 1fr;font-size:.94rem;margin:1.45rem 0;gap:.65rem 0;border-block:1px solid #58869761;padding:1.15rem 0}
-#detail dt{color:#b1c5d1;display:flex;gap:.75em;align-items:center}
-#detail dt:before{content:'';width:.52em;height:.52em;border-radius:50%;background:#fc744a;box-shadow:0 0 9px #ff805749}
-#detail dt:nth-of-type(2):before{background:#77a4d7}
-#detail dt:nth-of-type(3):before{background:#93edff}
-#detail dd{text-align:right;font-family:Plex;color:#e3fbff}
-#shells{margin-top:.55rem;font-size:clamp(12px,1.08vw,24px);font-weight:500;color:#d2f7ff}
-#config{letter-spacing:0;margin-top:1rem;line-height:1.65;color:#91aeba}
-#companionArt{height:20vh}
-#swap{margin:1.16rem auto}
-#magnify{color:var(--acc);margin-top:1.3rem}
-#diagram{position:absolute;left:50%;transform:translateX(-50%);bottom:12vh;color:#adced9;background:#051320d1;padding:.39rem .78rem;text-align:center;font-size:.65rem}
-.laser{position:fixed;width:24px;height:24px;transform:translate(-50%,-50%);border:2px solid #ffcb80;box-shadow:0 0 12px #f6923eaa;border-radius:50%;z-index:8;pointer-events:none}
-.laser:before{content:'';position:absolute;width:5px;height:5px;top:50%;left:50%;border-radius:100%;background:white;transform:translate(-50%,-50%)}
-#laser1{border-color:#6cf7ff;box-shadow:0 0 12px #54d6ebcc}
-@media(max-width:910px){#companionArt{display:none}#detail aside{width:21vw}#detail h2{font-size:17px}}
+.pairInfo{right:var(--m)}
+#detail button{min-height:4.9vh;padding:.58em .75em;border:1px solid #66dcfb60;font-size:.93em;color:#b5eeff;background:#062233dc}
+#detail button:hover,#detail button.aimed{background:#18405b;color:white}
+#detail .jump{position:relative;justify-content:space-between;width:100%;padding:.83em 1em;margin:.68em 0;font-weight:500;background:linear-gradient(100deg,#092536fa,#06151deb);border-width:1px 0 1px 2px;border-left-color:var(--el)}
+#detail .jump:hover,#detail .jump.aimed{background:#104260}
+.jump:after{content:'›';color:var(--el);font-size:1.3em;line-height:.7}
+#detail .proton,#detail .up{border-left-color:#ff7449}
+#detail .neutron,#detail .down{border-left-color:#55aaff}
+.labNav,.stepper{display:flex;gap:.46em;align-items:center}
+.labNav button{flex:auto}
+#facts .labNav{margin-bottom:3.4vh}
+#analysis .labNav{margin-top:2.8vh}
+.stepper{justify-content:space-between;margin:1.1em 0}
+#detail .stepper button{font-size:1.65em;width:22%;padding:.12em}
+#detail .mono{color:var(--el);font-size:.8em}
+.mark{display:block;font-size:clamp(50px,min(6.6vw,11.4vh),156px);line-height:1.17;font-weight:500;letter-spacing:-.055em;color:var(--el);text-shadow:0 0 34px #64c8ff40}
+.mark.formula{font-size:3.5vw}
+#detail h3{margin:.48em 0;font-size:1.18em;font-weight:500;color:#d2f7ff}
+.subtitle,#detail p,.config{color:#adccdd;font-size:.95em;margin:.6em 0 1.1em;line-height:1.55;max-width:none;overflow-wrap:anywhere}
+.config{font:.81em/1.55 Plex}
+#detail dl{display:grid;grid-template-columns:auto 1fr;font-size:.95em;margin:1.24em 0;gap:.64em .45em;border-block:1px solid #58869761;padding:1.07em 0}
+#detail dt{color:#a8c4d4;display:flex;gap:.6em;align-items:center}
+#detail dd{margin:0;text-align:right;font:.95em Plex;color:#e3fbff}
+#facts dt:before{content:'';width:.5em;height:.5em;border-radius:50%;background:#77edff}
+#facts dt:first-child:before{background:#ff7449}
+#facts dt:nth-of-type(2):before{background:#77a4d7}
+#diagram{pointer-events:none;position:absolute;left:50%;transform:translateX(-50%);bottom:12vh;background:#051320d1;padding:.45rem .78rem;text-align:center}
+body.labMode.fullZoom #lab{inset:0}
+.fullZoom header,.fullZoom footer,.fullZoom #dial,.fullZoom #lens,.fullZoom #detail aside,.fullZoom #diagram,.fullZoom #readout{display:none}
+.fullZoom #detail{cursor:none}
+@media(max-height:710px),(max-width:960px){
+ #detail aside{font-size:clamp(10px,min(1.28vw,1.81vh),14px);width:22vw}
+ #detail button{padding:.45em}
+ #detail .jump{padding:.7em}
+ #detail dl{margin:.85em 0;padding:.85em 0}
+ #detail h2{font-size:1.4em}
+ .mark{font-size:4.52em}
+ #readout{font-size:.79rem}
+}

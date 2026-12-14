@@ -17,7 +17,7 @@ user.GetAsyncKeyState.restype=C.c_short
 user.FindWindowW.restype=C.c_void_p
 loader=C.WinDLL(str(DEPS/'WebView2Loader.dll'))
 name='Project Knight   /   Holographic hand'
-qa=sys.argv[1] if (BASE/'qa').is_dir() and len(sys.argv)>1 and sys.argv[1] in ('camera','preview','small','mini','ion','typing','live','table','atom','two','molecule') else ''
+qa=sys.argv[1] if (BASE/'qa').is_dir() and len(sys.argv)>1 and sys.argv[1] in ('camera','preview','small','mini','ion','typing','live','table','atom','two','molecule','nucleus','proton','orbital','full','gesture','fit','compactLab') else ''
 def log(msg):
     if qa:
         with open(BASE/'qa'/(qa+'.log'),'a',encoding='utf8') as f: print(str(msg),file=f)
@@ -59,6 +59,7 @@ assert C.sizeof(Event)==40
 class Studio:
     def __init__(self):
         self.armed=self.drag=self.mini=self.maximized=self.camera=False
+        self.before_full=None
         self.beat=self.fresh=self.clicked=0
         self.web=self.keys=None
         self.start_time=clock()
@@ -73,7 +74,8 @@ class Studio:
         self.home=Rectangle.Inflate(area,-int(area.Width/18),-int(area.Height/25))
         w.Bounds=self.home
         if qa:
-            w.Bounds=Rectangle(-4300,25,1060 if qa=='small' else 1600,676 if qa=='small' else 944)
+            small=qa in ('small','compactLab')
+            w.Bounds=Rectangle(-4300,25,1060 if small else 1600,676 if small else 944)
             w.ShowInTaskbar=False
         self.view=v=WebView2()
         v.Dock=DockStyle.Fill
@@ -125,6 +127,7 @@ class Studio:
             self.window.Close()
     def nav(self,s,e):
         if e.Uri!=URL: e.Cancel=True
+        self.full_view(False)
         self.stop()
         self.camera=False
     def permission(self,s,e):
@@ -132,6 +135,7 @@ class Studio:
         e.State=Decision.Allow if e.Uri.startswith(ORIGIN) and e.PermissionKind==Kind.Camera else Decision.Deny
     def popup(self,s,e): e.Handled=True
     def failed(self,s,e):
+        self.full_view(False)
         self.release()
         if self.keys:self.keys.hide()
         self.armed=False
@@ -168,6 +172,14 @@ class Studio:
             self.release()
             self.armed=False
             if qa:self.window.Close()
+    def full_view(self,value):
+        w=self.window
+        if value and not self.mini and not self.armed and self.before_full is None:
+            self.before_full=w.Bounds
+            if not qa:w.Bounds=Screen.FromControl(w).Bounds
+        elif not value and self.before_full is not None:
+            w.Bounds=self.before_full
+            self.before_full=None
     def compact(self,value):
         if self.mini==value:return
         w=self.window
@@ -230,6 +242,7 @@ class Studio:
         t=clock()
         w=self.window
         if cmd=='log':log(m)
+        elif cmd in ('fullscreen','restore'):self.full_view(cmd=='fullscreen')
         elif cmd=='moveWindow':
             if (self.mini or not self.maximized) and not self.drag:
                 user.ReleaseCapture()
@@ -259,7 +272,7 @@ class Studio:
             self.beat=t
             if m['valid']:self.fresh=t
         elif cmd=='on':
-            if not self.camera or t-self.fresh>.20 or w.WindowState==FormWindowState.Minimized:self.send('off')
+            if qa or not self.camera or t-self.fresh>.20 or w.WindowState==FormWindowState.Minimized:self.send('off')
             else:
                 self.armed=True
                 self.compact(True)
