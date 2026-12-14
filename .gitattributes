@@ -1,0 +1,12 @@
+* text=auto eol=lf
+pydeps/** -text linguist-vendored
+site/lib/** -text linguist-vendored
+site/fonts/** -text linguist-vendored
+*.ico binary
+*.png binary
+*.dll binary
+*.pyd binary
+*.woff2 binary
+*.task binary
+*.hdr binary
+*.wasm binary

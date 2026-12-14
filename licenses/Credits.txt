@@ -1,0 +1,32 @@
+Project Knight uses the following local assets and libraries.
+
+Three.js r180, HDRLoader and BufferGeometryUtils
+https://github.com/mrdoob/three.js
+MIT. The example imports have been adapted to local module paths.
+
+MediaPipe Tasks Vision 0.10.32 and MediaPipe Hand Landmarker and Pose
+Landmarker Lite assets from Google
+https://github.com/google-ai-edge/mediapipe
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+See Apache-2.0.txt.
+
+Studio Small 08 from Poly Haven, 1K HDR lighting environment
+https://polyhaven.com/a/studio_small_08
+https://polyhaven.com/license
+CC0
+
+Space Grotesk and IBM Plex Mono, via Fontsource. SIL Open Font License.
+https://fontsource.org/fonts/space-grotesk
+https://fontsource.org/fonts/ibm-plex-mono
+
+Microsoft WebView2 SDK 1.0.4370.26, WinForms and x64 loader
+https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26
+See WebView2.txt and WebView2-Notice.txt.
+
+CPython bindings and dependencies
+pythonnet 3.2.1, clr_loader 0.3.1, cffi 2.1.1 and pycparser 3.12
+Their license texts are included in their respective .dist-info directories.
+
+The gauntlet geometry, materials and instrument drawings are generated
+by the local application. This is an independent personal project.

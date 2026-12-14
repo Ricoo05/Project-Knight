@@ -1,0 +1,16 @@
+# Per-machine data and scratch runs
+__pycache__/
+*.py[cod]
+*.lnk
+*.log
+*.tmp
+*.user
+*.env
+.env*
+.qa/
+qa/
+.venv/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
