@@ -1,0 +1,108 @@
+PROJECT KNIGHT    /    MOTION STUDIO
+Windows hand tracking and desktop control
+
+START
+
+Open Project Knight from the desktop. The camera starts with the app. The Windows
+pointer remains disconnected until you hold a V sign. The moving hand shown
+while the camera is searching is a preview.
+
+Face the camera in even light. Show one or both hands with your wrists and
+fingertips in view. The small panel shows the detected joints. Move your fingers,
+turn your wrist, and bring your hand closer to inspect the material. Sit back
+enough to include your elbow for forearm tracking. With an elbow outside
+the frame, the renderer estimates the forearm direction from the hand.
+
+In standby, pinch your index finger to your thumb for just under a second
+to change finishes. Release and repeat. Alloy is red and gold. Ion has the
+strongest cyan hologram effect. Pulse and Frost are also available.
+
+REACH AND SPEED
+
+The amber rectangle in the small panel represents the entire primary screen.
+Keep your index fingertip inside it. Reach starts at 1.75×, so moving across
+39% of the camera width and 34% of its height covers the screen. Select Reach
+to cycle between 1×, 1.4×, 1.75× and 2.25×. The setting persists locally.
+The floating window has the same control, shown as a number.
+
+The FPS readout measures drawing speed. Hz in the hand panel measures completed
+tracking updates. The cursor and model can move between camera samples.
+
+ELEMENT LAB
+
+Hold both open palms in view for 1.4 seconds, or select Element lab. This
+disables desktop input. Use one index finger to highlight a cell. Keep still
+for 1.1 seconds, or bring in your second hand and spread both index fingers.
+You can also click a cell.
+
+  Zoom          Vary the distance between your two index fingers.
+  Rotate        Point with one hand and move it, or tilt both hands.
+  Molecule      Hold one open palm for a second when an example is available.
+                Repeat to swap back. The smaller model shows the other view.
+  Back          Hold a fist for about a second. A second fist exits the table.
+                Esc goes back one level. Hand studio leaves the lab.
+
+Every cell opens an illustrative model of a neutral atom. The paths show
+electron counts by shell, not physical trajectories. A selected isotope
+determines the neutron count. Molecules are simplified examples.
+
+CONTROL WINDOWS
+
+Extend only your index and middle fingers in a wide V for 1.5 seconds.
+The progress bar fills and the app moves into a floating window. A green
+indicator means desktop input is enabled. Lower the V after it activates.
+
+  Move          Extend only your index finger. Keep your thumb away from
+                your fingertips. Use the middle of the camera's field of view.
+
+  Click         Point at the target first. Touch thumb to index briefly
+                and return to pointing. Repeat twice for a double-click.
+
+  Drag          Point, pinch thumb and index, and hold until the display
+                says Dragging. Move your pinched fingers, then let go.
+
+  Right-click   While pointing, briefly touch thumb to middle fingertip.
+
+  Scroll        Extend index and middle fingers. Move both up or down.
+
+  App zoom      Pinch index to thumb on both hands. Spread your hands apart
+                or move them together. This sends Ctrl + wheel in apps that
+                support it. Only the built-in lab displays the 3D models.
+
+  Pause         Show an open palm. Return to pointing to continue.
+
+  Type          Click a text field. Extend index, middle and ring fingers
+                for 1 second. Keep the little finger folded. Point and
+                pinch on the keyboard. Repeat the gesture to hide it.
+
+  Shortcuts     Shift, Ctrl and Alt apply to the next key. Select Fn for
+                function keys. Switch changes apps. Apps opens Task View.
+                Move shifts the keyboard between the top and bottom edges.
+                The two arrows on the floating panel move it to the other side.
+
+STOP
+
+Hold a closed fist for about a second or remove your hand for 2 seconds.
+Esc also stops desktop input. To return to the full studio in standby,
+show an open palm for about 1.3 seconds or select the expand icon.
+Use Camera on in the full view to turn off the webcam, or close the app.
+Minimizing disables pointer control but does not turn off the camera.
+
+NOTES
+
+• Depth and joint angles are estimates from one camera. Overlapping hands,
+  motion blur and a partly hidden wrist can interrupt or distort tracking.
+• Try the gestures on a blank document first. Confirm the floating window
+  reports the action you intended. Keep the keyboard available for Esc.
+• The pointer maps to the primary monitor. Windows sign-in, secure prompts,
+  some games and elevated windows may require physical input.
+• Camera images and joint coordinates are processed in memory on the PC.
+  The app does not record webcam footage or send it to a service. It saves
+  your reach and finish preferences in the local WebView profile.
+• If the camera is busy, close other camera apps, check Windows camera
+  access for desktop apps and select Retry camera.
+• This build uses your installed 64-bit Python 3.13 and Edge WebView2.
+  Keep the Project Knight folder intact. Run the desktop shortcut or use
+  py -3.13 -I -B knight.pyw from that folder.
+• Nothing starts at sign-in. To remove it, close Project Knight, remove its
+  shortcut and folder, and optionally remove %LOCALAPPDATA%\Project Knight.

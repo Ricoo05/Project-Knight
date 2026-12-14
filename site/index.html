@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; connect-src 'self'; worker-src 'self' blob:; frame-src 'none'">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lab.css">
+<title>Project Knight</title>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="logo" viewBox="0 0 162 160"><path fill="currentColor" d="M11 8h35v135L11 123ZM59 8h83L82 66H48l33-32H59z"/><path fill="#fff" d="M49 84h39l62 60h-46L49 93zm62-14 37-39v49l-17 16z"/></symbol>
+ <symbol id="cam" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10 22 7v10l-6-3"/></symbol>
+ <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+ <symbol id="tray" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="11" y="11" width="7" height="6" rx="1" fill="currentColor"/></symbol>
+ <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.4M9 9h.4M13 9h.4M17 9h.4M5 12h.4M9 12h.4M13 12h.4M17 12h.4M8 15h8"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m16 0V4h-5M4 15v5h5m6 0h5v-5"/></symbol>
+ <symbol id="pc" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+ <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></symbol>
+ <symbol id="mouse" viewBox="0 0 24 24"><path d="M4 3 20 14h-8l-5 6Z"/></symbol>
+ <symbol id="vsign" viewBox="0 0 32 32"><path d="M9 17 5 5q-.7-3 2.1-3 1.2.1 2 2L15 15l4-12q1-2.6 3.1-1.7 1.6.7.9 3L20 15q3.6-2 5 1 4 0 3 6l-1 3q-2 5-9 5h-4q-5-.6-7-5l-3-5q-1-3 2-4 1-.3 3 1l5 4q2 2-1 3l-4-2m11-7-1 4q-1 3 1.7 3 1.8 0 2.3-2l2-4m-2 4q0 3 3 2"/></symbol>
+ <symbol id="pinch" viewBox="0 0 32 32"><path d="M16 29q-6-2-9-8l-3-6q-1-3 2-3 2 0 4 4l2 1q1 0 1-2L11 9q-1-2-4 0-3 .6-3-2 0-2 6-3 4-.5 6 6l1 4V5q0-4 2-4t2 4v9l1-8q1-3 3-1v11l1-6q2-2 3 1v10q0 5-5 8"/></symbol>
+ <symbol id="point" viewBox="0 0 32 32"><path d="M13 29 4 17q-1-3 2-3 1 0 5 4V4q0-3 2.3-3 2.3 0 2.3 3v11-3q3.4-2 4.4 1v3-2q3.3-2 4 1v3-2q4-1 4 3l-1 6-3 4Z"/></symbol>
+ <symbol id="fist" viewBox="0 0 32 32"><path d="m10 29-5-8-2-6q-1-3 3-3V8q0-5 5-3v7-8q3-4 6 0v7-7q4-2 5 2v6-5q5-3 6 3v9l-4 10ZM6 12l9 2q3 1 1 4l-6-1"/></symbol>
+</svg>
+<div id="ambient"></div>
+<div class="mesh"></div>
+<canvas id="dial"></canvas>
+<canvas id="lens"></canvas><canvas id="holo"></canvas>
+<video muted playsinline id="camera"></video>
+<header id="titlebar">
+  <div class="brand"><svg><use href="#logo"/></svg>PROJECT KNIGHT</div>
+  <div class="tag">MOTION STUDIO</div>
+  <div class="tools">
+    <button id="labToggle">Element lab</button>
+    <button class="reach" title="Cycle pointer reach. A larger number requires less movement.">Reach 1.75×</button>
+    <button id="power" title="Start or stop the camera"><svg><use href="#cam"/></svg><span>Starting</span><i></i></button>
+    <button id="float" title="Open floating view"><svg><use href="#tray"/></svg>Float</button>
+    <div class="win"><button data-op="min" title="Minimize"><svg><path d="M3 9h12"/></svg></button><button data-op="max" title="Maximize or restore"><svg><rect x="4" y="4" width="10" height="10" rx="1"/></svg></button><button data-op="close" title="Close"><svg><use href="#cross"/></svg></button></div>
+  </div>
+  <div class="miniTools">
+    <button class="reach" title="Cycle pointer reach">1.75×</button>
+    <button id="flip" title="Move to opposite side">⇄</button>
+    <button data-op="studio" title="Return to studio"><svg><use href="#expand"/></svg></button>
+    <button data-op="close" title="Close"><svg><use href="#cross"/></svg></button>
+  </div>
+</header>
+<main>
+<section class="sensor">
+  <div class="eyebrow"><em></em> HAND TRACKING</div>
+  <h1 id="status">Initializing</h1>
+  <p id="hint">Starting local vision models.</p>
+  <div class="feed">
+    <canvas id="skeleton"></canvas><span id="side">NO SIGNAL</span><span id="rate">— FPS</span>
+    <b></b><b></b><b></b><b></b>
+  </div>
+  <div class="sub"><span>FINGER FLEX</span><span>%</span></div>
+  <div id="flex"></div>
+</section>
+<section class="control">
+  <div class="eyebrow"><em></em> DESKTOP CONTROL</div>
+  <h1 id="link">Standby</h1>
+  <div class="start" id="start"><svg><use href="#vsign"/></svg><div><strong>Hold a V sign</strong><small>1.5 s to enable control</small></div><i class="meter"></i></div>
+  <div class="sub">GESTURE GUIDE</div>
+  <div id="guide">
+    <div><svg><use href="#point"/></svg>Point index<span>Move</span></div>
+    <div><svg><use href="#pinch"/></svg>Pinch index<span>Click</span></div>
+    <div><svg><use href="#pinch"/></svg>Hold pinch<span>Drag</span></div>
+    <div><svg><use href="#vsign"/></svg>Two fingers<span>Scroll</span></div>
+    <div><svg><use href="#keyboard"/></svg>Hold three<span>Keyboard</span></div>
+    <div><svg><use href="#fist"/></svg>Hold fist<span>Stop</span></div>
+  </div>
+  <button id="help">All gestures <span>↗</span></button>
+  <div class="labHint">Hold both palms open for the element lab.</div>
+</section>
+</main>
+<div class="stageText"><div class="eyebrow"><i></i> <span id="mode">PREVIEW</span></div></div>
+<footer>
+  <div class="footLeft"><svg><use href="#shield"/></svg> On-device processing</div>
+  <div class="palette">
+    <button class="chosen" title="Crimson and champagne gold"><i></i>Alloy</button>
+    <button title="Cyan hologram"><i></i>Ion</button>
+    <button title="Ultraviolet"><i></i>Pulse</button>
+    <button title="Silver and jade"><i></i>Frost</button>
+  </div>
+  <div class="footRight"><span id="fps">— FPS</span><span id="arm">WRIST</span><span id="count">0 / 21 JOINTS</span></div>
+</footer>
+<div id="compact"><div class="row"><i></i><span id="activity">Standby</span><button data-op="keys" title="Toggle keyboard"><svg><use href="#keyboard"/></svg></button></div>
+  <small id="smallHint">Hold V to enable control</small><div class="meter"></div>
+</div>
+<dialog id="manual">
+  <button id="back"><svg><use href="#cross"/></svg></button>
+  <div class="eyebrow"><em></em> QUICK REFERENCE</div>
+  <h1>Hand controls</h1>
+  <p>Use one hand in even light. Keep the wrist and fingertips visible. Step back to include your elbow.</p>
+  <dl>
+    <dt>Enable</dt><dd>Spread your index and middle fingers into a V. Hold for 1.5 seconds.</dd>
+    <dt>Move</dt><dd>Point with just your index finger. Keep the thumb out. Open your palm to pause.</dd>
+    <dt>Reach</dt><dd>The small rectangle in the camera panel maps to the entire screen. Increase Reach to cover it with less movement.</dd>
+    <dt>Zoom</dt><dd>In desktop mode, pinch both thumbs to their index fingers. Spread or close your hands to zoom in supported apps.</dd>
+    <dt>Element lab</dt><dd>Hold both palms open for 1.4 seconds. Point to highlight an element. Spread two index fingers to inspect it. Hold a fist to go back.</dd>
+    <dt>Click</dt><dd>Point first. Touch thumb to index and release. Repeat twice for a double-click.</dd>
+    <dt>Right-click</dt><dd>Keep pointing. Touch your thumb to the middle fingertip and release.</dd>
+    <dt>Drag</dt><dd>Hold the index pinch for half a second, move, then release.</dd>
+    <dt>Scroll</dt><dd>Move two extended fingers up or down.</dd>
+    <dt>Keyboard</dt><dd>Hold up index, middle and ring fingers for 1 second. Repeat to hide.</dd>
+    <dt>Stop</dt><dd>Close your fist for a second, leave the frame for 2 seconds, or press Esc.</dd>
+  </dl>
+</dialog>
+<div id="issue" hidden></div>
+<script src="report.js"></script><script type="module" src="app.js"></script>
+</body>
+</html>
