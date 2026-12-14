@@ -39,8 +39,15 @@ class Kit {
   parts=[];
   add(geo,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0) {
     geo.applyMatrix4(new M().makeRotationFromEuler(new T.Euler(rx,ry,rz)).setPosition(x,y,z));
-    if(geo.index)geo=geo.toNonIndexed();
+    // Keep the shared vertices of smooth parts. Only flat plates need split normals.
+    if(geo.index&&!geo.attributes.normal)geo=geo.toNonIndexed();
     geo.deleteAttribute('uv');if(!geo.attributes.normal)geo.computeVertexNormals();
+    if(!geo.index){
+      const count=geo.attributes.position.count;
+      const idx=count>65535?new Uint32Array(count):new Uint16Array(count);
+      for(let i=0;i<count;i++)idx[i]=i;
+      geo.setIndex(new T.BufferAttribute(idx,1));
+    }
     geo.setAttribute('alloy',new T.Float32BufferAttribute(new Float32Array(geo.attributes.position.count).fill(mat),1));
     this.parts.push(geo);
   }

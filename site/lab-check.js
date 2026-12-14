@@ -1,3 +1,5 @@
+import {Hands} from './duet.js';
+import {sharedFrame} from './fitting.js';
 // WebView test. Only the camera pose stream is simulated. No native input events.
 export function fitCheck(fit,view){
   const coords=[[0,-.5],[-.31,-.24],[-.57,-.09],[-.84,.02],[-1.07,.12],
@@ -24,7 +26,7 @@ export function fitCheck(fit,view){
     fit.prepare(pose);
     for(let i=0;i<22;i++)fit.sample(pose,t+=45);
   }
-  if(!fit.locked)throw Error('Glove alignment failure '+fit.cal.phase);
+  if(!fit.locked)throw Error('Glove alignment failure '+fit.cals.Right.phase);
   fit.prepare(hand);fit.sample(hand,t+50);
   view.track(hand,null,performance.now()+8500);
   view.frame(performance.now()*.001,.03,false,0);
@@ -38,6 +40,40 @@ export function fitCheck(fit,view){
   }
   note('PASS all five rendered fingertip endpoints');
   window.report.fitting='PASS';
+  if(window.check==='two'){
+    fit.toggle(true,true);
+    const pair=(h,x)=>{
+      const a=structuredClone(h),b=structuredClone(h);b.side='Left';
+      for(let i=0;i<21;i++){
+        a.points[i].x-=x;b.points[i].x=1-a.points[i].x;
+        b.world[i].x*=-1.09;
+      }
+      return [a,b];
+    };
+    for(const pose of [hand,point,pinch,point,pinch,point]){
+      const list=pair(pose,.185);list.forEach(h=>fit.prepare(h));
+      for(let i=0;i<23;i++)fit.sample(list,t+=45);
+    }
+    if(!fit.locked||fit.profiles.Left?.width===fit.profiles.Right?.width)throw Error('Dual calibration failed');
+    window.report.dual='PASS';
+    const tracks=new Hands();
+    const start=performance.now();
+    let last=0;
+    const move=now=>{
+      if(now-last>28){
+        last=now;
+        const x=.18*Math.cos((now-start)*.0025);
+        const both=pair(hand,x);
+        const list=tracks.order(x<0?both.reverse():both,now);
+        list.forEach(h=>fit.prepare(h));fit.sample(list,now);
+        const frames=sharedFrame(list,view.cam.aspect,false,true);
+        view.track(list[0],null,now,frames[0]);view.other.track(list[1],null,now,frames[1]);
+        window.report.pairFrames=(window.report.pairFrames||0)+1;
+      }
+      requestAnimationFrame(move);
+    };
+    requestAnimationFrame(move);
+  }
 }
 
 export async function exercise(lab){

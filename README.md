@@ -18,14 +18,14 @@ To create a desktop shortcut, run `.\tools\shortcut.ps1` from the checkout. If t
 
 ## Motion studio
 
-**Fit glove** learns each hand separately. In standby, point at the button, touch your thumb to your index fingertip, then release. You can also launch directly with `py -3.13 -I -B knight.pyw --fit`.
+**Fit glove** calibrates both hands together and saves a separate profile for each. Click the button or launch directly with `py -3.13 -I -B knight.pyw --fit`.
 
-1. Center one open palm in the ring. Keep your wrist and all fingertips visible.
-2. Point with your index finger. Touch thumb to index, hold briefly, then return to pointing. Repeat when prompted.
-3. Point at **Test pinch** and tap to check that each release registers once. Use **Refit** to replace the current measurements or **Clear fit** to delete them. A saved hand only needs the open-palm step next time.
-4. Hold a V for 1.5 seconds to enable Windows input. The glove stays in the floating view.
+1. Show both palms at mid-height, spaced apart. Keep wrists and fingertips visible. For one-handed setup, center a single palm.
+2. Raise both index fingers. Touch each thumb to its index fingertip, hold briefly, then return to pointing. Repeat when prompted. Left and right progress independently.
+3. Point at **Test pinch** and tap with one hand. **Refit** replaces the measurements. **Clear fit** deletes profiles for the current fitting session. A saved hand only needs the open-palm step next time.
+4. Show only one hand and hold a V for 1.5 seconds to enable Windows input. The gloves stay in the floating view.
 
-Both arms share a projection, so the gloves can touch, overlap and cross. The mirror displays the frame used for each tracking result. A single webcam estimates depth and can lose joints hidden behind the other hand.
+Both gloves can touch, overlap and cross. During a brief dropout the renderer estimates the missing glove’s position for up to 195 ms. Gesture input pauses during that interval. A single webcam cannot see fully hidden fingers. Separate your hands if tracking needs to recover.
 
 The camera starts when Knight opens. Windows input starts **off**. Show one hand to mirror it and two to animate both. With a single hand in standby, hold an index pinch to cycle the four finishes. If the elbow is outside the image, Knight estimates the forearm direction.
 
@@ -49,7 +49,7 @@ The renderer follows the display refresh rate. Camera frames are processed separ
 
 ![All 118 elements in the interactive periodic table](docs/table.png)
 
-From standby, hold **index, middle and ring fingers up for 1.2 seconds**, hold both palms open for 1.4 seconds, or select **Element lab**. The lab stops desktop input. Point at a tile or button and pinch, then release. Holding still for about a second also selects it.
+Click **Periodic table** in the top bar with your mouse. The lab stops desktop input. Point at a tile or button and pinch, then release. Holding still for about a second also selects it.
 
 - Pinch a sphere in the model or select **Nucleus**. Pick a proton or neutron, then a valence quark or gluon. The inset highlights the selected nucleon. Arrows cycle through all of them, including hidden ones. Positions and identifiers belong to the model.
 - **Electron orbitals** shows a sampled probability cloud for each occupied subshell. Arrows change subshells. The two colors represent signs of the wavefunction. Select **Electron** for properties. **Element properties** shows the available physical and chemical data.
@@ -79,12 +79,15 @@ node tests/motion.mjs
 node tests/interaction.mjs
 node tests/fit.mjs
 node tests/calibration.mjs
+node tests/crossing.mjs
 node tests/matter.mjs
 New-Item -ItemType Directory -Force qa
 py -3.13 -I -B knight.pyw gesture
 Get-Content qa/gesture.log -Tail 14
 py -3.13 -I -B knight.pyw fit
 Get-Content qa/fit.log -Tail 2
+py -3.13 -I -B knight.pyw two
+Get-Content qa/two.log -Tail 2
 ```
 
 ## Local data and credits

@@ -29,11 +29,12 @@
 <canvas id="dial"></canvas>
 <canvas id="lens"></canvas><video muted playsinline id="camera"></video><canvas id="mirror"></canvas><canvas id="holo"></canvas>
 <div id="fitGuide">
-  <i></i><div id="fitTargets"></div>
+  <i></i><i></i><div id="fitTargets"></div>
   <div id="fitPanel">
     <div class="fitLabel" id="fitLabel">HAND CALIBRATION</div>
     <h2 id="fitStatus"></h2><p id="fitPrompt"></p>
     <div id="fitMeter"><b></b></div>
+    <div id="fitSides"><span id="fitLeft"></span><span id="fitRight"></span></div>
     <ol><li>Open palm</li><li>Point</li><li>First pinch</li><li>Second pinch</li></ol>
     <div id="fitActions"><button id="testPinch">Test pinch</button><button id="recalibrate">Refit</button><button id="forgetFit">Clear fit</button></div>
   </div>
@@ -43,7 +44,7 @@
   <div class="tag">MOTION STUDIO</div>
   <div class="tools">
     <button id="fitToggle">Fit glove</button>
-    <button id="labToggle">Element lab</button>
+    <button id="labToggle">Periodic table</button>
     <button class="reach" title="Cycle pointer reach. A larger number requires less movement.">Reach 3.5×</button>
     <button id="power" title="Start or stop the camera"><svg><use href="#cam"/></svg><span>Starting</span><i></i></button>
     <button id="float" title="Open floating view"><svg><use href="#tray"/></svg>Float</button>
@@ -82,7 +83,7 @@
     <div><svg><use href="#fist"/></svg>Hold fist<span>Stop</span></div>
   </div>
   <button id="help">All gestures <span>↗</span></button>
-  <div class="labHint">Hold three fingers in standby to open the lab.</div>
+  <div class="labHint">Click Periodic table to open the element lab.</div>
 </section>
 </main>
 <div class="stageText"><div class="eyebrow"><i></i> <span id="mode">PREVIEW</span></div></div>
@@ -103,14 +104,14 @@
   <button id="back"><svg><use href="#cross"/></svg></button>
   <div class="eyebrow"><em></em> QUICK REFERENCE</div>
   <h1>Hand controls</h1>
-  <p>Use one hand in even light. Keep the wrist and fingertips visible. Step back to include your elbow.</p>
+  <p>Use even light. Keep wrists and fingertips visible. Step back to include both elbows.</p>
   <dl>
     <dt>Enable</dt><dd>Spread your index and middle fingers into a V. Hold for 1.5 seconds.</dd>
     <dt>Move</dt><dd>Point with just your index finger. Keep the thumb out. Open your palm to pause.</dd>
     <dt>Reach</dt><dd>The small rectangle in the camera panel maps to the entire screen. Increase Reach to cover it with less movement.</dd>
-    <dt>Fit glove</dt><dd>Center an open palm. Point, then pinch and release twice as prompted. Try Test pinch before holding a V to start.</dd>
+    <dt>Fit glove</dt><dd>Show one or both palms. Point, then pinch and release twice as prompted. Try Test pinch before holding a V to start.</dd>
     <dt>Zoom</dt><dd>Point both index fingers up. Move them apart or together. With one hand keep three fingers raised and vary the thumb–index gap.</dd>
-    <dt>Element lab</dt><dd>In standby hold three fingers up for 1.2 seconds. Point and pinch to select. Move a V to rotate. Hold a fist to go back.</dd>
+    <dt>Element lab</dt><dd>Click Periodic table with your mouse. Point and pinch to select. Move a V to rotate. Hold a fist to go back.</dd>
     <dt>Click</dt><dd>Point first. Touch thumb to index and release. Repeat twice for a double-click.</dd>
     <dt>Right-click</dt><dd>Keep pointing. Touch your thumb to the middle fingertip and release.</dd>
     <dt>Drag</dt><dd>Hold the index pinch for half a second, move, then release.</dd>

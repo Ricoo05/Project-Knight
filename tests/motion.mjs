@@ -43,9 +43,9 @@ for(const ms of [16,33,600]){
 }
 g.enable(true,time);time+=200;doPose(point,2);events.length=0;
 doPose({...pinch,fist:true,tucked:true},18);check(['off']);
-g.enable(false,time);time+=500;doPose({three:true},26);check(['lab']);
+g.enable(false,time);time+=500;doPose({three:true},26);check([]);
 g.enable(true,time);time+=200;
 points[4].x=points[8].x;
 const ok={ext:[false,true,true,true],left:.15};
 doPose(ok);points[4].x+=.08;doPose({...ok,left:.9},3);check(['zoom']);
-console.log('PASS: fast and held clicks, no fist click, one-hand zoom and lab entry.');
+console.log('PASS: fast and held clicks, no fist click, one-hand zoom and no lab shortcut.');

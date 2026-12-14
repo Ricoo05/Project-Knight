@@ -53,6 +53,7 @@ export class Aim{
     dot.style.left=f.x+'px';dot.style.top=f.y+'px';
     const target=document.elementFromPoint(f.x,f.y);
     let hit=target?.closest('button:enabled');
+    if(hit?.id==='labToggle'&&!document.body.classList.contains('labMode'))hit=null;
     if(!hit&&!dialog)hit=pick?.(f.x,f.y,target);
     if(this.hover!==hit){
       this.hover?.classList?.remove('aimed');

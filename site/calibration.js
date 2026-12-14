@@ -38,7 +38,7 @@ export class Calibration{
   }
   clear(){this.samples=[];this.progress=0;this.anchor=null}
   advance(next){this.phase=next;this.clear()}
-  sample(h,c,t,camAspect){
+  sample(h,c,t,camAspect,dual=false){
     if(this.phase==='done')return;
     if(t-this.last>210)this.clear();
     this.last=t;
@@ -49,7 +49,8 @@ export class Calibration{
     this.hint='';
     if(!keys.includes(side)||this.side&&this.side!==side)this.hint='Use your '+this.side?.toLowerCase()+' hand';
     else if(size<.082)this.hint='Bring your hand closer';
-    else if(palm&&Math.hypot(x,y)*Math.min(1,camAspect/h.aspect)>.143)this.hint='Center your palm in the ring';
+    else if(palm&&dual&&(Math.abs(y)>.19||Math.abs(x)<.06))this.hint='Keep palms apart at mid-height';
+    else if(palm&&!dual&&Math.hypot(x,y)*Math.min(1,camAspect/h.aspect)>.143)this.hint='Center your palm in the ring';
     else if(!palm&&[4,8].some(i=>p[i].x<.015||p[i].x>.985||p[i].y<.015||p[i].y>.985))this.hint='Keep both fingertips visible';
     const shape=palm&&proportions(h);
     if(palm&&!shape&&!this.hint)this.hint='Keep your wrist and fingers in view';

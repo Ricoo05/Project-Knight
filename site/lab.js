@@ -64,7 +64,7 @@ export class Lab{
   close(){
     this.fullView(false);this.active=false;this.lost();this.motion.enable(false,performance.now());
     document.body.classList.remove('labMode','inspect');
-    $('labToggle').textContent='Element lab';
+    $('labToggle').textContent='Periodic table';
     this.view.liveTo=0;this.view.other.liveTo=0;
   }
   back(){

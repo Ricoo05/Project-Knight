@@ -47,12 +47,12 @@ export class Fitting{
     this.mirror=$('mirror');
     this.ctx=this.mirror.getContext('2d',{alpha:false});
     this.steps=[...this.guide.querySelectorAll('li')];
-    this.tips=Array.from({length:5},()=>$('fitTargets').appendChild(document.createElement('span')));
+    this.tips=Array.from({length:10},()=>$('fitTargets').appendChild(document.createElement('span')));
     this.button.onclick=()=>this.toggle(!this.active);
     $('testPinch').onclick=()=>text($('testPinch'),'Click received   ·   '+(++this.testCount));
     $('recalibrate').onclick=()=>this.toggle(true,true);
     $('forgetFit').onclick=()=>{
-      delete this.profiles[this.side];
+      for(const side of this.required)delete this.profiles[side];
       if(!window.check)saveProfiles(this.profiles);
       this.toggle(true,true);
     };
@@ -60,8 +60,11 @@ export class Fitting{
   }
   toggle(active,fresh=false){
     this.active=active;this.fresh=fresh;
-    this.side=null;this.locked=false;this.last=-Infinity;this.cal=new Calibration();
-    this.testCount=0;this.stopSince=null;text($('testPinch'),'Test pinch');
+    this.locked=false;this.last=-Infinity;this.required=new Set();
+    this.cals={Left:new Calibration(),Right:new Calibration()};
+    this.finished=new Set();this.progress=0;this.singleSince=null;
+    this.guide.classList.remove('paired');
+    this.testCount=0;this.stopSince=null;this.saved=false;text($('testPinch'),'Test pinch');
     this.view.fitted=this.view.other.fitted=active;
     this.view.field.visible=!active;
     for(const v of [this.view,this.view.other]){v.liveTo=0;v.root.visible=!active}
@@ -87,75 +90,109 @@ export class Fitting{
     return h.pose;
   }
   show(step,title,hint,progress){
-    const side=this.side||this.cal.side;
-    const label=this.locked?side.toUpperCase()+'   /   '+(this.saved?'SAVED FIT':'SESSION FIT'):
-      (side?side.toUpperCase()+'   /   ':'FIT   /   ')+('0'+(step+1))+' OF 04';
-    text($('fitLabel'),label);text($('fitStatus'),title);text($('fitPrompt'),hint);
+    const side=this.required.size===2?'BOTH HANDS':[...this.required][0]?.toUpperCase()||'FIT';
+    text($('fitLabel'),side+'   /   '+(this.locked?(this.saved?'SAVED FIT':'SESSION FIT'):'0'+(step+1)+' OF 04'));
+    text($('fitStatus'),title);text($('fitPrompt'),hint);
     if(this.guide.dataset.step!==String(step)){
       this.guide.dataset.step=step;
       this.steps.forEach((node,i)=>node.className=i<step?'done':i===step?'now':'');
     }
+    this.progress=progress;
     this.guide.style.setProperty('--scan',360*progress+'deg');
     this.guide.style.setProperty('--scanWidth',(100*progress).toFixed(1)+'%');
   }
-  missing(two=false){
+  missing(){
+    if(!this.active)return;
     this.guide.classList.remove('contact');
     $('fitTargets').hidden=true;
-    if(!this.active)return;
-    this.cal.clear();
     this.stopSince=null;
-    if(this.locked)this.show(4,two?'Dual fit':'Glove fitted',two?'Move both hands together or cross them. Return to one hand to enable control.':'Show your '+this.side.toLowerCase()+' hand to continue.',0);
-    else this.show(this.phaseIndex(),two?'One hand at a time':'Show your hand',
-      this.cal.side?'Bring your '+this.cal.side.toLowerCase()+' hand back into view.':'Face your palm toward the camera. Keep your wrist and fingertips visible.',0);
+    for(const c of Object.values(this.cals))c.clear();
+    if(this.locked)this.show(4,'Gloves ready','Return either hand to the camera.',0);
+    else this.show(0,'Show your palms','Use one hand or both together. Keep wrists and fingertips in view.',0);
   }
-  phaseIndex(){
-    const c=this.cal;
+  phaseIndex(c){
     return c.phase==='palm'?0:c.phase==='point'?1:Math.min(3,2+c.contacts.length-(c.phase==='release'?1:0));
   }
-  sample(h,t){
+  sample(input,t){
     if(!this.active)return;
-    const raw=h.rawPose||classify(h.world,h.points,h.aspect);
-    const c=this.cal;
-    $('fitTargets').hidden=false;
-    const k=Math.min(1,this.view.cam.aspect/h.aspect);
-    this.tips.forEach((dot,i)=>{
-      const p=h.points[i*4+4];
-      dot.style.left=(50+(50-p.x*100)*h.aspect*k/this.view.cam.aspect)+'%';
-      dot.style.top=(50+(p.y*100-50)*k)+'%';
-    });
+    const list=Array.isArray(input)?input:[input];
+    if(!list.length){this.missing();return}
+    const dual=list.length===2;
+    if(dual){
+      this.singleSince=null;
+      for(const h of list)if(!this.required.has(h.side)){
+        this.required.add(h.side);
+        if(!this.profiles[h.side]||this.fresh)this.locked=false;
+        else if(this.locked)this.finished.add(h.side);
+      }
+    }else if(!this.locked){
+      this.singleSince??=t;
+      if(!this.required.size||t-this.singleSince>1400)this.required=new Set([list[0].side]);
+    }
+    const paired=this.required.size===2;
+    this.guide.classList.toggle('paired',paired);
     if(!this.locked){
-      if(raw.tucked){
+      document.body.classList.remove('fitted');
+      if(list.every(h=>h.rawPose?.tucked)){
         this.stopSince??=t;
         if(t-this.stopSince>1100){this.toggle(false);return}
       }else this.stopSince=null;
-      const profile=c.sample(h,raw,t,this.view.cam.aspect);
-      if(profile){
-        this.profiles[h.side]=profile;
-        this.saved=!window.check&&saveProfiles(this.profiles);
+      for(const h of list){
+        const side=h.side,c=this.cals[side];
+        if(!c||this.finished.has(side)||!this.required.has(side))continue;
+        const profile=c.sample(h,h.rawPose||classify(h.world,h.points,h.aspect),t,this.view.cam.aspect,paired);
+        if(profile){
+          this.profiles[side]=profile;
+          this.saved=!window.check&&saveProfiles(this.profiles);
+        }
+        if(profile||!this.fresh&&c.side&&this.profiles[side]){
+          this.finished.add(side);
+          if(!profile)this.saved=true;
+        }
       }
-      if(profile||!this.fresh&&c.side&&this.profiles[c.side]){
-        this.side=c.side;this.locked=true;if(!profile)this.saved=true;
-        document.body.classList.add('fitted');
-      }
+      this.locked=[...this.required].every(side=>this.finished.has(side));
+      if(this.locked)document.body.classList.add('fitted');
     }
     this.last=t;
-    const pose=calibratedPose(raw,this.profiles[h.side]);
-    const contact=touching(pose)&&!pose.tucked;
-    this.guide.classList.toggle('contact',contact);
+    $('fitTargets').hidden=false;
+    let strength=0;
+    this.tips.forEach((dot,i)=>{
+      const h=list[Math.floor(i/5)],finger=i%5;
+      const contact=h&&touching(h.pose)&&!h.pose.tucked;
+      dot.hidden=!h||this.locked&&(!contact||finger>1);
+      if(dot.hidden)return;
+      const k=Math.min(1,this.view.cam.aspect/h.aspect),p=h.points[finger*4+4];
+      dot.style.left=(50+(50-p.x*100)*h.aspect*k/this.view.cam.aspect)+'%';
+      dot.style.top=(50+(p.y*100-50)*k)+'%';
+      dot.classList.toggle('touch',!!contact&&finger<2);
+    });
+    for(const h of list)strength=Math.max(strength,Math.min(1,(1-h.pose.left)/.68));
+    const pending=[];
+    for(const side of this.required){
+      const c=this.cals[side],done=this.finished.has(side);
+      const present=list.some(h=>h.side===side);
+      const label=done?'Ready':!present?'Waiting':{palm:'Palm',point:'Point',pinch:'Pinch',release:'Release'}[c.phase];
+      text($('fit'+side),side+'   /   '+label);
+      if(!done)pending.push({side,c,present,order:this.phaseIndex(c)*2+(c.phase==='release'?1:0)});
+    }
     if(this.locked){
-      const selected=h.side===this.side;
-      this.show(4,!selected?'Other hand':contact?'Pinch detected':'Glove fitted',
-        !selected?'Select Refit to measure this hand.':'Try a click below. Hold a V for 1.5 seconds to control Windows.',
-        Math.max(0,Math.min(1,(1-pose.left)/.68)));
+      const other=list.some(h=>!this.finished.has(h.side));
+      this.show(4,other?'Other hand':strength===1?'Pinch detected':paired?'Gloves fitted':'Glove fitted',
+        other?'Select Refit to measure this hand.':'Try a click below. Hold a V with one hand for 1.5 seconds to control Windows.',strength);
       return;
     }
+    pending.sort((a,b)=>a.order-b.order);
+    const {c,side,present}=pending[0];
     const instructions={
-      palm:['Open your palm','Center your palm in the ring. Spread your fingers and hold still.'],
+      palm:paired?['Open both palms','Hold your palms apart at mid-height. Keep both wrists visible.']:['Open your palm','Center your palm in the ring. Spread your fingers and hold still.'],
       point:['Raise your index','Fold the last three fingers. Keep your thumb comfortably apart.'],
-      pinch:['Touch fingertips','Touch thumb to index as you would to click. Hold briefly.'],
-      release:['Release and point','Separate your thumb and index. Return to pointing.']
+      pinch:['Touch fingertips','Touch thumb to index. Hold briefly.'],
+      release:['Release and point','Separate thumb and index. Return to pointing.']
     };
     const [title,hint]=instructions[c.phase];
-    this.show(this.phaseIndex(),title,c.hint||hint,c.progress);
+    const together=paired&&pending.length===2&&pending[0].order===pending[1].order;
+    this.show(this.phaseIndex(c),!present?'Show your '+side.toLowerCase()+' hand':title,
+      !present?'Bring it back to finish both fits.':(paired?(together?'Both hands. ':side+' hand. '):'')+(c.hint||hint),
+      together?Math.min(c.progress,pending[1].c.progress):c.progress);
   }
 }

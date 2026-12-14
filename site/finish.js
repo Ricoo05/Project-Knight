@@ -17,6 +17,7 @@ export function palette(i){
  uni.primary.value.fromArray(a);uni.secondary.value.fromArray(b);uni.signal.value.fromArray(c);uni.glass.value=g;
  edge.color.setHex(tint);through.color.setHex(tint);
  edge.opacity=.018+.258*g;through.opacity=.004+.078*g;
+ edge.visible=g>0;through.visible=g>.2;
 }
 export const shell=new T.MeshPhysicalMaterial({clearcoat:.64,clearcoatRoughness:.154,metalness:.85,roughness:.26});
 shell.onBeforeCompile=prog=>{

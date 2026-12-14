@@ -64,7 +64,8 @@ export class Gauntlet{
   }
   resize(){
     let w=innerWidth,h=innerHeight;
-    this.r.setPixelRatio(Math.min(1.65,devicePixelRatio));this.r.setSize(w,h,false);
+    this.ratio=Math.min(1.5,devicePixelRatio,Math.sqrt(2200000/(w*h)));
+    this.r.setPixelRatio(this.ratio);this.r.setSize(w,h,false);
     this.cam.aspect=w/h;this.cam.updateProjectionMatrix();
   }
   track(data,arm,time,frame){
@@ -75,16 +76,24 @@ export class Gauntlet{
     let span=Math.max(.03,(d(0,9)+d(5,17)*1.34)/2);
     let scale=new V(w[9].x,w[9].y,w[9].z).distanceTo(new V(w[0].x,w[0].y,w[0].z));
     if(scale<.018)return;
-    let raw=w.map((t,i)=>{
+    this.anchored=!!(frame||this.fitted);
+    let raw=this.anchored?null:w.map((t,i)=>{
       let local=new V(w[0].x-t.x,w[0].y-t.y,w[0].z-t.z).divideScalar(scale);
       const image=new V((p[0].x-p[i].x)*aspect,p[0].y-p[i].y,(p[0].z-p[i].z)*aspect).divideScalar(span);
       return local.lerp(image,.24);
     });
-    this.anchored=!!(frame||this.fitted);
     this.profile=data.profile;
     if(this.anchored){
       const xyz=projectHand(data,this.cam,frame).map(q=>new V(...q));
-      this.wrist=xyz[0].clone();
+      const dt=time-this.sampleTime;
+      const next=xyz[0].clone();
+      this.lead??=new V();
+      if(this.wrist&&dt>6&&dt<95&&this.owner===data.side&&!data.estimated){
+        const change=next.clone().sub(this.wrist);
+        this.lead.copy(change).multiplyScalar(1/dt).clampLength(0,.005);
+      }else this.lead.set(0,0,0);
+      this.wrist=next;
+      this.owner=data.side;this.sampleTime=time;
       this.fitScale=Math.max(.03,xyz[0].distanceTo(xyz[9]));
       raw=xyz.map(q=>q.sub(this.wrist).divideScalar(this.fitScale));
     }
@@ -95,10 +104,19 @@ export class Gauntlet{
       let next=data.side==='Left'?-1:1;
       this.newSide=next===this.side?0:this.newSide+1;
       if(this.newSide>=6){this.side=next;this.newSide=0;}
-      if(this.anchored)this.raw=raw;
+      if(this.anchored){
+        if(this.lastAnchor&&this.side===(data.side==='Left'?-1:1)){
+          for(let i=1;i<raw.length;i++){
+            const gap=this.raw[i].distanceTo(raw[i]);
+            if(gap<.05)raw[i].lerp(this.raw[i],.54*(1-gap/.05));
+          }
+        }
+        this.raw=raw;
+      }
       else for(let i=0;i<raw.length;i++)this.raw[i].lerp(raw[i],clamp(.45+this.raw[i].distanceTo(raw[i])*3,.43,.94));
     }
-    this.liveTo=time+(this.fitted?145:330);
+    this.lastAnchor=this.anchored;
+    this.liveTo=data.estimated?data.expires:time+(this.fitted?200:330);
     const mx=1-(p[0].x+p[9].x)*.5,my=(p[0].y+p[9].y)*.5;
     this.mx=mx;
     this.tgt.set(clamp((mx-.5)*this.cam.aspect*1.7,-.86,.86),clamp((.52-my)*2.02,-.55,.34),0);
@@ -116,7 +134,7 @@ export class Gauntlet{
   frame(t,dt,mini,charge,pair=0) {
     let live=t*1000<this.liveTo;
     this.root.visible=!this.fitted||live;
-    let s=1-Math.exp(-dt*37),a=1-Math.exp(-dt*23);
+    let s=1-Math.exp(-dt*69),a=1-Math.exp(-dt*49);
     let targetQ, foreQ,dirs=lengths.map(()=>[]),stretch=lengths.map(()=>[1,1,1]);
     const idleX=new V(1,0,0);
     const anchored=this.anchored&&live;
@@ -175,6 +193,8 @@ export class Gauntlet{
     if(anchored){
       this.root.scale.setScalar(this.fitScale);
       this.root.position.copy(this.wrist);
+      const age=clamp(t*1000-this.sampleTime,0,45);
+      this.root.position.addScaledVector(this.lead,Math.min(age,13)*Math.max(0,(45-age)/32));
     }
     const side=live?this.side:1;
     const shape=anchored&&this.profile;
@@ -204,6 +224,18 @@ export class Gauntlet{
     const pulse=.67+.07*Math.sin(t*3.9)+this.energy*.65;
     this.lamp.material.opacity=pulse;this.lamp.scale.setScalar(1.65+this.energy*.76);
     this.flare.scale.x=1.76+pulse*.8;
+    // React to sustained frame pressure without changing camera coordinates.
+    this.average=(this.average||.016)*.94+Math.min(.05,dt)*.06;
+    if(t>(this.adjustAfter||0)){
+      const ratio=this.r.getPixelRatio();
+      const goal=this.average>.021?Math.max(Math.min(.72,this.ratio),ratio*.84):
+        this.average<.0176?Math.min(this.ratio,ratio*1.08):ratio;
+      if(Math.abs(goal-ratio)>.03)this.r.setPixelRatio(goal);
+      this.adjustAfter=t+1.6;
+    }
+    this.r.shadowMap.autoUpdate=false;
+    this.r.shadowMap.needsUpdate=!pair||!live||this.shadowSample!==this.sampleTime;
+    this.shadowSample=this.sampleTime;
     this.r.render(this.sc,this.cam);
   }
 }

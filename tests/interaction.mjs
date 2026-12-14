@@ -37,7 +37,7 @@ a.points[8].x=.32;pose({left:.16},331);
 assert.deepEqual(commands,[['zoom',{dir:1}],['zoom',{dir:-1}]]);
 commands=[];pair.reset();
 for(let t=0;t<=1500;t+=50)pose({open:true,left:.8},t,false);
-assert.deepEqual(commands.map(c=>c[0]),['lab']);
+assert.deepEqual(commands,[]);
 commands=[];for(let t=1600;t<=2400;t+=50)pose({fist:true},t,true);
 assert.equal(commands[0][0],'off');
 assert.equal(elements.length,118);

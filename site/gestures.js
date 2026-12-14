@@ -71,7 +71,6 @@ export class Gestures {
     const info=name=>({label:name||label,energy,progress:this.progress,flex:c.flex});
     if(t<this.until)return info();
     if(!this.armed){
-      if(this.held('lab',c.three,t,1200,()=>{this.send('lab');this.until=t+850;}))return info('Opening lab');
       if(c.left>.43)this.colorHeld=false;
       if(this.held('color',!this.colorHeld&&!c.fist&&c.left<.285,t,780,()=>{
         this.colorHeld=true;this.send('palette');

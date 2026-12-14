@@ -7,11 +7,11 @@ import {REACH,DEFAULT_REACH} from './pointer.js';
 import {Hands,Duet,pointerHand} from './duet.js';
 import {openCamera,sampleFrames} from './camera.js';
 const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)],body=document.body;
-const view=new Gauntlet($('holo')),motion=new Gestures((op,payload)=>op==='palette'?choose((chosen+1)%4):op==='lab'?showLab():host(op,payload));
+const view=new Gauntlet($('holo')),motion=new Gestures((op,payload)=>op==='palette'?choose((chosen+1)%4):host(op,payload));
 const video=$('camera'),names=['Thumb','Index','Middle','Ring','Pinky'];
 const fit=new Fitting(view),aim=new Aim(motion.pointer);
 const workers={},manual=$('manual'),power=$('power');
-const hands=new Hands(),duet=new Duet((op,payload)=>op==='lab'?showLab():host(op,payload));
+const hands=new Hands(),duet=new Duet(host);
 let lab=null,otherPoints=null,pair=0,stopSample,drawStart=0,drawn=0,capture=0;
 function reach(value){
   motion.reset();motion.pointer.setReach(value);
@@ -22,7 +22,7 @@ reach(Number(localStorage.getItem('reach.v2'))||DEFAULT_REACH);
 all('.reach').forEach(b=>b.onclick=()=>reach(REACH[(REACH.indexOf(motion.pointer.reach)+1)%REACH.length]));
 async function showLab(){
   if(manual.open||lab?.active)return;
-  aim.reset();if(fit.active)fit.toggle(false);
+  aim.reset();hands.reset();if(fit.active)fit.toggle(false);
   host('off');motion.enable(false,performance.now());duet.reset();
   if(mini)host('studio');
   if(!lab){
@@ -101,7 +101,7 @@ function status(){
   let a=motion.armed;
   body.classList.toggle('live',live);body.classList.toggle('running',running);
   set('status',live?info.label:mode==='loading'?'Initializing':mode==='error'?'No camera':running?'Show a hand':'Camera off');
-  set('hint',live?(otherPoints?'Hold both palms open to explore the periodic table.':'Point at a control and pinch to select. Try Fit glove.'):mode==='loading'?'Starting local vision models.':mode==='error'?'Check camera access and close other camera apps. Then retry.':running?'Show one or both hands to start tracking.':'Turn on the camera to mirror your hands in real time.');
+  set('hint',live?(otherPoints?'Both hands tracked. Click Periodic table to open the lab.':'Point at a control and pinch to select. Try Fit glove.'):mode==='loading'?'Starting local vision models.':mode==='error'?'Check camera access and close other camera apps. Then retry.':running?'Show one or both hands to start tracking.':'Turn on the camera to mirror your hands in real time.');
   power.querySelector('span').textContent=mode==='loading'?'Starting':running?'Camera on':mode==='error'?'Retry camera':'Start camera';
   set('mode',live?'LIVE MIRROR':running?'SEARCHING':'PREVIEW');
   set('side',live?otherPoints?'BOTH HANDS':motion.side.toUpperCase()+' HAND':running?'SCANNING':'OFFLINE');
@@ -115,25 +115,24 @@ function status(){
     const val=live&&info.flex?Math.round(info.flex[i]*100):0;
     bars[i].style.width=val+'%';values[i].textContent=live?val:'—';
   }
-  $('start').querySelector('strong').textContent=motion.hold==='color'?'Next finish':motion.hold==='lab'?'Opening lab':'Hold a V sign';
-  $('start').querySelector('small').textContent=motion.hold==='color'?'Release after the change':motion.hold==='lab'?'Hold for 1.2 seconds':'1.5 s to enable control';
-  if(otherPoints){$('start').querySelector('strong').textContent='Open both palms';$('start').querySelector('small').textContent='1.4 s for element lab'}
+  $('start').querySelector('strong').textContent=motion.hold==='color'?'Next finish':'Hold a V sign';
+  $('start').querySelector('small').textContent=motion.hold==='color'?'Release after the change':'One hand for 1.5 seconds';
   meters.forEach(el=>el.style.width=(live?info.progress*100:0)+'%');
 }
 function stop(reason){
-  aim.reset();if(fit.active)fit.toggle(false);
+  aim.reset();hands.reset();if(fit.active)fit.toggle(false);
   stopSample?.();stopSample=null;duet.reset();pair=0;otherPoints=null;lab?.lost();
   token++;running=false;mode=reason;lastSeen=0;live=false;points=null;arm=null;view.liveTo=0;
   motion.enable(false,performance.now());host('cameraOff');
   stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;
-  Object.values(workers).forEach(w=>w.terminate());delete workers.hand;delete workers.arm;
+  Object.values(workers).forEach(w=>{w.pending?.frame.close();w.terminate()});delete workers.hand;delete workers.arm;
   set('rate','— Hz');status();
 }
 function createWorker(role,id,cpu=false){
   const worker=new Worker('./sensor.js');workers[role]=worker;worker.busy=true;
   const fail=msg=>{
     if(token!==id)return;
-    note(role+' '+msg);worker.terminate();delete workers[role];
+    note(role+' '+msg);worker.pending?.frame.close();worker.terminate();delete workers[role];
     if(role==='hand'&&!cpu)createWorker(role,id,true);
     else if(role==='hand')stop('error');
   };
@@ -146,24 +145,33 @@ function createWorker(role,id,cpu=false){
     }
     if(d.error||d.retry){fail(d.error||'using CPU fallback');return;}
     worker.busy=false;
-    if(d.ready){note('ready '+role);return;}
+    if(d.ready){worker.ready=true;note('ready '+role);return;}
+    if(worker.pending){
+      const {frame,t,w,h}=worker.pending;
+      worker.pending=null;
+      try{if(performance.now()-t<28)feed(role,t,frame,w,h)}finally{frame.close()}
+    }
     report[role]++;
     let t=performance.now();
     if(role==='arm'){arm=d.result;armAt=t;return;}
     count++;
-    if(check&&report.hand>9){report.delayTotal=(report.delayTotal??0)+t-d.at;report.avgMs=report.delayTotal/(report.hand-9)}
+    if(check&&report.hand>9){
+      report.delayTotal=(report.delayTotal??0)+t-d.at;report.avgMs=report.delayTotal/(report.hand-9);
+      if(d.result?.length===2){report.dualHits=(report.dualHits||0)+1;report.dualDelay=(report.dualDelay||0)+t-d.at;report.dualMs=report.dualDelay/report.dualHits}
+    }
     if(t-fpsAt>=1100){report.tracking=Math.round(count*1000/(t-fpsAt));report.capture=Math.round(capture*1000/(t-fpsAt));set('rate',report.tracking+' Hz');count=0;capture=0;fpsAt=t;}
     const valid=!!d.result?.length&&t-d.at<190;
-    host('beat',{valid:valid&&!lab?.active});
+    const list=valid?hands.order(d.result,t):[];
+    const blocked=valid&&hands.blocked;
+    host('beat',{valid:valid&&!blocked&&!lab?.active});
     if(valid){
       report.hits++;lastSeen=t;
-      const list=hands.order(d.result,t),[one,two]=list;
+      const [one,two]=list;
       list.forEach(h=>fit.prepare(h));
       const primary=pointerHand(list,motion.armed?motion.side:aim.side);
-      if(two&&fit.active)fit.missing(true);
+      if(fit.active&&!motion.armed&&!mini&&!blocked)fit.sample(list,t);
       points=one.points;otherPoints=two?.points;motion.side=motion.side||one.side;
-      if(!lab?.active&&!motion.armed&&!mini&&primary){
-        if(!two)fit.sample(one,t);
+      if(!blocked&&!lab?.active&&!motion.armed&&!mini&&primary){
         const pose=primary.pose;
         if(manual.open&&pose.two){
           manual.scrollTop=Math.max(0,Math.min(1,(one.points[8].y-.29)/.32))*(manual.scrollHeight-manual.clientHeight);
@@ -173,13 +181,16 @@ function createWorker(role,id,cpu=false){
           motion.reset();motion.until=t+300;
         }
       }else aim.reset();
-      if(manual.open||lab?.active){
+      if(blocked){
+        motion.reset();duet.reset();lab?.lost();
+        info={label:'Overlapping',progress:0,energy:0};
+      }else if(manual.open||lab?.active){
         motion.pointer.halt();
         info={label:'Tracking',progress:0};if(!manual.open)lab.input(list,t,list.map(h=>h.pose));
       }else{
         if(fit.active&&!fit.locked&&!mini){
           motion.reset();duet.reset();pair=two?1:0;
-          info={label:'Calibrating',progress:fit.cal.progress,energy:0,flex:one.pose.flex};
+          info={label:'Calibrating',progress:fit.progress,energy:0,flex:one.pose.flex};
         }else if(two&&(!primary||!motion.armed)){
           if(!duet.last)motion.reset();
           pair=one.points[0].x>two.points[0].x?-1:1;
@@ -189,10 +200,13 @@ function createWorker(role,id,cpu=false){
           duet.reset();pair=two?1:0;
           info=motion.update(primary,t,primary.pose);
         }
-        const pose=t-armAt<405?arm:null;
-        const frame=two?sharedFrame(list,view.cam.aspect,mini,fit.active):[];
-        view.track(one,pose,t,frame[0]);
-        if(two)view.other.track(two,pose,t,frame[1]);
+      }
+      if(!manual.open&&!lab?.active){
+        const visible=hands.visual(t),pose=t-armAt<405?arm:null;
+        pair=visible.length===2?1:0;
+        const frame=pair?sharedFrame(visible,view.cam.aspect,mini,fit.active):[];
+        view.track(visible[0],pose,t,frame[0]);
+        if(pair)view.other.track(visible[1],pose,t,frame[1]);
       }
     }else{
       motion.pointer.halt();
@@ -200,7 +214,7 @@ function createWorker(role,id,cpu=false){
     }
     live=t-lastSeen<175&&lastSeen>0;
     if(!live)points=null;
-    status();
+    if(!fit.active||mini||t-(fit.statusAt||0)>160){status();fit.statusAt=t}
   };
   worker.postMessage({init:role,cpu});
 }
@@ -220,17 +234,26 @@ async function start(){
       if(id!==token)return;
       capture++;
       feed('hand',t,frame,w,h);
-      if(!lab?.active&&t-lastArm>(mini?165:115)){feed('arm',t,frame,w,h);lastArm=t}
+      if(!lab?.active&&t-lastArm>(pair?215:mini?165:130)){feed('arm',t,frame,w,h);lastArm=t}
     });
   }catch(e){note(e);if(id===token)stop('error');}
 }
 function feed(role,t,frame,w,h){
   const worker=workers[role],id=token;
-  if(!worker||worker.busy)return;
+  if(!worker?.ready)return;
+  // A result that misses a camera deadline by 1 ms should not cost a whole frame.
+  // Retain at most one fresh VideoFrame and close it on replacement or shutdown.
+  if(worker.busy){
+    if(role==='hand'&&frame.clone){
+      worker.pending?.frame.close();
+      worker.pending={frame:frame.clone(),t,w,h};
+    }
+    return;
+  }
   worker.busy=true;
   const opt=role==='arm'?{resizeWidth:384,resizeHeight:Math.round(384*h/w)}:{};
   createImageBitmap(frame,opt).then(image=>{
-    if(id!==token){image.close();return;}
+    if(id!==token||workers[role]!==worker){image.close();return;}
     worker.postMessage({at:t,image,token,mirror:(fit.active||check==='camera')&&role==='hand'},[image]);
   }).catch(e=>{worker.busy=false;note(e);});
 }
@@ -242,9 +265,13 @@ function tick(t){
   if(t-drawStart>1100){report.render=Math.round(drawn*1000/(t-drawStart));set('fps',report.render+' FPS');drawn=0;drawStart=t}
   drawn++;
   if(live&&t-lastSeen>260){aim.reset();live=false;pair=0;otherPoints=null;motion.clear(t);lab?.lost();status()}
-  if(t-draw>47){preview(t*.001);animate(t*.001,view,mini,live,live?info.energy:0);draw=t}
+  if(!fit.active&&t-draw>47){
+    if(!lab?.active)preview(t*.001);
+    if(!lab?.full)animate(t*.001,view,mini,live,live?info.energy:0);
+    draw=t;
+  }
   if(lab?.active)lab.frame(t,dt);
-  else view.frame(t*.001,dt,mini,live?info.energy:0,live?pair:(!mini&&t>=view.liveTo?-1:0));
+  else view.frame(t*.001,dt,mini,live?info.energy:0,check==='two'?1:live?pair:(!mini&&t>=view.liveTo?-1:0));
   requestAnimationFrame(tick);
 }
 status();requestAnimationFrame(tick);
@@ -253,7 +280,7 @@ if(check==='mini'){host('mini')}
 if(check==='typing'){host('mini');host('keys')}
 
 
-if(check==='fit')await (await import('./lab-check.js')).fitCheck(fit,view);
+if(check==='fit'||check==='two')await (await import('./lab-check.js')).fitCheck(fit,view);
 if(['table','atom','molecule','orbital','nucleus','proton','full','gesture','compactLab'].includes(check)){
   await showLab();
   if(check==='gesture')await (await import('./lab-check.js')).exercise(lab);
