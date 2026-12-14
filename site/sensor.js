@@ -25,9 +25,7 @@ self.onmessage=async({data:m})=>{
           result=[13,14].map(i=>({e:p[i],w:p[i+2],conf:Math.min(p[i].visibility,p[i+2].visibility)}));
         }
       }
-      if(m.mirror){
-        postMessage({at:m.at,result,token,mirror:bmp},[bmp]);bmp=null;
-      }else postMessage({at:m.at,result,token});
-    } finally {bmp?.close()}
+      postMessage({at:m.at,result,token});
+    } finally {bmp.close()}
   }catch(err){postMessage({error:String(err)});}
 };

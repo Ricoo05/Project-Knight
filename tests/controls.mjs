@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {Gestures} from '../site/gestures.js';
+import {Duet,pointerHand} from '../site/duet.js';
+const hand=side=>({side,aspect:4/3,points:Array.from({length:21},()=>({x:.5,y:.4}))});
+const a=hand('Right'),b=hand('Left');
+let t=0;
+const point={left:1.21,right:.88,point:true,ext:[true,false,false,false]};
+const down={...point,left:.24,point:false};
+const open={open:true,left:1.28,ext:[true,true,true,true]};
+const calls=[],send=(name,data)=>calls.push([name,data]);
+const motion=new Gestures(send);
+const pose=c=>motion.update(a,t+=33,c);
+for(const x of [0,1])for(const y of [0,1]){
+  motion.enable(true,t);t+=200;calls.length=0;
+  a.points[8].x=.5+(.5-x)*motion.pointer.width*1.01;
+  a.points[8].y=motion.pointer.centerY+(y-.5)*motion.pointer.height*1.01;
+  pose(point);assert.deepEqual(motion.pointer.position,{x,y});
+  a.points[8].y+=.035;
+  pose({...point,left:.88});pose(down);pose({...down,left:.52});pose(down);pose(point);
+  assert.deepEqual(calls.map(c=>c[0]),['move','left']);
+}
+calls.length=0;
+motion.enable(true,t);t+=200;
+a.points[4].x=a.points[8].x+.1;
+pose(open);a.points[4].x-=.065;pose(open);t+=80;a.points[4].x+=.06;pose(open);
+assert.deepEqual(calls,[['zoom',{dir:-1}],['zoom',{dir:1}]]);
+calls.length=0;
+const duet=new Duet(send);
+a.pose=point;b.pose=open;
+assert.equal(pointerHand([b,a],a.side),a);
+b.pose=point;assert.equal(pointerHand([a,b],a.side),null);
+const pair=()=>duet.update([a,b],t+=100,true,[point,point]);
+a.points[8].x=.25;b.points[8].x=.61;
+pair();b.points[8].y+=.2;pair();b.points[8].x-=.047;pair();b.points[8].x+=.047;pair();
+assert.deepEqual(calls,[['zoom',{dir:-1}],['zoom',{dir:1}]]);
+console.log('PASS: four corner taps, spare palm and bidirectional zoom.');

@@ -1,7 +1,6 @@
 import {layout,animate} from './instrument.js';
 import {Gauntlet} from './scene.js';
-import {Gestures} from './gestures.js';
-import {Fitting,sharedFrame} from './fitting.js';
+import {Gestures,classify} from './gestures.js';
 import {Aim} from './aim.js';
 import {REACH,DEFAULT_REACH} from './pointer.js';
 import {Hands,Duet,pointerHand} from './duet.js';
@@ -9,7 +8,7 @@ import {openCamera,sampleFrames} from './camera.js';
 const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)],body=document.body;
 const view=new Gauntlet($('holo')),motion=new Gestures((op,payload)=>op==='palette'?choose((chosen+1)%4):host(op,payload));
 const video=$('camera'),names=['Thumb','Index','Middle','Ring','Pinky'];
-const fit=new Fitting(view),aim=new Aim(motion.pointer);
+const aim=new Aim(motion.pointer);
 const workers={},manual=$('manual'),power=$('power');
 const hands=new Hands(),duet=new Duet(host);
 let lab=null,otherPoints=null,pair=0,stopSample,drawStart=0,drawn=0,capture=0;
@@ -22,7 +21,7 @@ reach(Number(localStorage.getItem('reach.v2'))||DEFAULT_REACH);
 all('.reach').forEach(b=>b.onclick=()=>reach(REACH[(REACH.indexOf(motion.pointer.reach)+1)%REACH.length]));
 async function showLab(){
   if(manual.open||lab?.active)return;
-  aim.reset();hands.reset();if(fit.active)fit.toggle(false);
+  aim.reset();hands.reset();
   host('off');motion.enable(false,performance.now());duet.reset();
   if(mini)host('studio');
   if(!lab){
@@ -101,7 +100,7 @@ function status(){
   let a=motion.armed;
   body.classList.toggle('live',live);body.classList.toggle('running',running);
   set('status',live?info.label:mode==='loading'?'Initializing':mode==='error'?'No camera':running?'Show a hand':'Camera off');
-  set('hint',live?(otherPoints?'Both hands tracked. Click Periodic table to open the lab.':'Point at a control and pinch to select. Try Fit glove.'):mode==='loading'?'Starting local vision models.':mode==='error'?'Check camera access and close other camera apps. Then retry.':running?'Show one or both hands to start tracking.':'Turn on the camera to mirror your hands in real time.');
+  set('hint',live?(otherPoints?'Both hands tracked. Click Periodic table to open the lab.':'Point at a control and pinch to select.'):mode==='loading'?'Starting local vision models.':mode==='error'?'Check camera access and close other camera apps. Then retry.':running?'Show one or both hands to start tracking.':'Turn on the camera to mirror your hands in real time.');
   power.querySelector('span').textContent=mode==='loading'?'Starting':running?'Camera on':mode==='error'?'Retry camera':'Start camera';
   set('mode',live?'LIVE MIRROR':running?'SEARCHING':'PREVIEW');
   set('side',live?otherPoints?'BOTH HANDS':motion.side.toUpperCase()+' HAND':running?'SCANNING':'OFFLINE');
@@ -120,7 +119,7 @@ function status(){
   meters.forEach(el=>el.style.width=(live?info.progress*100:0)+'%');
 }
 function stop(reason){
-  aim.reset();hands.reset();if(fit.active)fit.toggle(false);
+  aim.reset();hands.reset();
   stopSample?.();stopSample=null;duet.reset();pair=0;otherPoints=null;lab?.lost();
   token++;running=false;mode=reason;lastSeen=0;live=false;points=null;arm=null;view.liveTo=0;
   motion.enable(false,performance.now());host('cameraOff');
@@ -138,11 +137,7 @@ function createWorker(role,id,cpu=false){
   };
   worker.onerror=e=>fail(e.message);
   worker.onmessage=({data:d})=>{
-    if(token!==id){d.mirror?.close();return}
-    if(d.mirror){
-      if(check==='camera')report.synced=(report.synced||0)+1;
-      try{fit.present(d.mirror)}finally{d.mirror.close()}
-    }
+    if(token!==id)return;
     if(d.error||d.retry){fail(d.error||'using CPU fallback');return;}
     worker.busy=false;
     if(d.ready){worker.ready=true;note('ready '+role);return;}
@@ -167,17 +162,15 @@ function createWorker(role,id,cpu=false){
     if(valid){
       report.hits++;lastSeen=t;
       const [one,two]=list;
-      list.forEach(h=>fit.prepare(h));
+      for(const h of list)h.pose=classify(h.world,h.points,h.aspect);
       const primary=pointerHand(list,motion.armed?motion.side:aim.side);
-      if(fit.active&&!motion.armed&&!mini&&!blocked)fit.sample(list,t);
       points=one.points;otherPoints=two?.points;motion.side=motion.side||one.side;
       if(!blocked&&!lab?.active&&!motion.armed&&!mini&&primary){
         const pose=primary.pose;
         if(manual.open&&pose.two){
           manual.scrollTop=Math.max(0,Math.min(1,(one.points[8].y-.29)/.32))*(manual.scrollHeight-manual.clientHeight);
         }
-        if(fit.active&&!fit.locked)aim.reset();
-        else if(aim.update(primary,pose,t)){
+        if(aim.update(primary,pose,t)){
           motion.reset();motion.until=t+300;
         }
       }else aim.reset();
@@ -188,33 +181,28 @@ function createWorker(role,id,cpu=false){
         motion.pointer.halt();
         info={label:'Tracking',progress:0};if(!manual.open)lab.input(list,t,list.map(h=>h.pose));
       }else{
-        if(fit.active&&!fit.locked&&!mini){
-          motion.reset();duet.reset();pair=two?1:0;
-          info={label:'Calibrating',progress:fit.progress,energy:0,flex:one.pose.flex};
-        }else if(two&&(!primary||!motion.armed)){
+        if(two&&(!primary||!motion.armed)){
           if(!duet.last)motion.reset();
-          pair=one.points[0].x>two.points[0].x?-1:1;
           info=duet.update(list,t,motion.armed,list.map(h=>h.pose));
         }else{
           if(duet.last)motion.reset();
-          duet.reset();pair=two?1:0;
+          duet.reset();
           info=motion.update(primary,t,primary.pose);
         }
       }
       if(!manual.open&&!lab?.active){
         const visible=hands.visual(t),pose=t-armAt<405?arm:null;
         pair=visible.length===2?1:0;
-        const frame=pair?sharedFrame(visible,view.cam.aspect,mini,fit.active):[];
-        view.track(visible[0],pose,t,frame[0]);
-        if(pair)view.other.track(visible[1],pose,t,frame[1]);
+        view.track(visible[0],pose,t);
+        if(pair)view.other.track(visible[1],pose,t);
       }
     }else{
       motion.pointer.halt();
-      if(t-lastSeen>130){fit.missing();aim.reset();info=motion.clear(t);pair=0;otherPoints=null;duet.reset();lab?.lost()}
+      if(t-lastSeen>130){aim.reset();info=motion.clear(t);pair=0;otherPoints=null;duet.reset();lab?.lost()}
     }
     live=t-lastSeen<175&&lastSeen>0;
     if(!live)points=null;
-    if(!fit.active||mini||t-(fit.statusAt||0)>160){status();fit.statusAt=t}
+    status();
   };
   worker.postMessage({init:role,cpu});
 }
@@ -228,7 +216,7 @@ async function start(){
     stream.getVideoTracks()[0].onended=()=>{if(id===token)stop('error')};
     if(check){const {width,height,frameRate}=s.getVideoTracks()[0].getSettings();note(JSON.stringify({width,height,frameRate}))}
     running=true;mode='run';count=0;capture=0;fpsAt=performance.now();
-    if(new URLSearchParams(location.search).has('fit'))fit.toggle(true);
+
     createWorker('hand',id);createWorker('arm',id);host('cameraOn');status();
     stopSample=sampleFrames(s,video,(frame,t,w,h)=>{
       if(id!==token)return;
@@ -254,7 +242,7 @@ function feed(role,t,frame,w,h){
   const opt=role==='arm'?{resizeWidth:384,resizeHeight:Math.round(384*h/w)}:{};
   createImageBitmap(frame,opt).then(image=>{
     if(id!==token||workers[role]!==worker){image.close();return;}
-    worker.postMessage({at:t,image,token,mirror:(fit.active||check==='camera')&&role==='hand'},[image]);
+    worker.postMessage({at:t,image,token},[image]);
   }).catch(e=>{worker.busy=false;note(e);});
 }
 let draw=0;
@@ -265,7 +253,7 @@ function tick(t){
   if(t-drawStart>1100){report.render=Math.round(drawn*1000/(t-drawStart));set('fps',report.render+' FPS');drawn=0;drawStart=t}
   drawn++;
   if(live&&t-lastSeen>260){aim.reset();live=false;pair=0;otherPoints=null;motion.clear(t);lab?.lost();status()}
-  if(!fit.active&&t-draw>47){
+  if(t-draw>47){
     if(!lab?.active)preview(t*.001);
     if(!lab?.full)animate(t*.001,view,mini,live,live?info.energy:0);
     draw=t;
@@ -280,7 +268,7 @@ if(check==='mini'){host('mini')}
 if(check==='typing'){host('mini');host('keys')}
 
 
-if(check==='fit'||check==='two')await (await import('./lab-check.js')).fitCheck(fit,view);
+if(check==='two')(await import('./lab-check.js')).pairCheck(view);
 if(['table','atom','molecule','orbital','nucleus','proton','full','gesture','compactLab'].includes(check)){
   await showLab();
   if(check==='gesture')await (await import('./lab-check.js')).exercise(lab);

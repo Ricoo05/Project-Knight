@@ -17,21 +17,6 @@ In standby, pinch your index finger to your thumb for just under a second
 to change finishes. Release and repeat. Alloy is red and gold. Ion has the
 strongest cyan hologram effect. Pulse and Frost are also available.
 
-FIT GLOVE
-
-Click Fit glove and show both open palms side by side, or center a single
-palm. Raise each index finger with the remaining fingers folded. Pinch,
-pause briefly and release twice. Follow the left and right indicators.
-Use Test pinch to check your click. Show only one hand and hold a V for
-1.5 seconds to control Windows. You can also enable control without fitting.
-
-Each hand has a separate local profile. With a saved fit, show an open
-palm to resume. Use Refit to measure again or Clear fit to delete the
-profiles in this session. During setup, hold all visible hands in tight
-fists for 1.1 seconds to exit. Both gloves can touch, overlap and cross.
-The renderer can bridge a brief loss of one hand for up to 195 ms.
-Separate your hands if tracking needs to recover.
-
 REACH AND SPEED
 
 The amber rectangle in the small panel represents the entire primary screen.

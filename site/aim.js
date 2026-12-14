@@ -1,4 +1,4 @@
-import {Approach,touching,released} from './calibration.js';
+import {Approach,touching,released} from './pinch.js';
 // The camera cursor and hit test share viewport coordinates, including DPI scaling.
 export class Aim{
   constructor(pointer){

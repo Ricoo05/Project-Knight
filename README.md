@@ -18,15 +18,6 @@ To create a desktop shortcut, run `.\tools\shortcut.ps1` from the checkout. If t
 
 ## Motion studio
 
-**Fit glove** calibrates both hands together and saves a separate profile for each. Click the button or launch directly with `py -3.13 -I -B knight.pyw --fit`.
-
-1. Show both palms at mid-height, spaced apart. Keep wrists and fingertips visible. For one-handed setup, center a single palm.
-2. Raise both index fingers. Touch each thumb to its index fingertip, hold briefly, then return to pointing. Repeat when prompted. Left and right progress independently.
-3. Point at **Test pinch** and tap with one hand. **Refit** replaces the measurements. **Clear fit** deletes profiles for the current fitting session. A saved hand only needs the open-palm step next time.
-4. Show only one hand and hold a V for 1.5 seconds to enable Windows input. The gloves stay in the floating view.
-
-Both gloves can touch, overlap and cross. During a brief dropout the renderer estimates the missing glove’s position for up to 195 ms. Gesture input pauses during that interval. A single webcam cannot see fully hidden fingers. Separate your hands if tracking needs to recover.
-
 The camera starts when Knight opens. Windows input starts **off**. Show one hand to mirror it and two to animate both. With a single hand in standby, hold an index pinch to cycle the four finishes. If the elbow is outside the image, Knight estimates the forearm direction.
 
 | Intent | Gesture |
@@ -77,22 +68,18 @@ The hydrogenic reference uses the [radial wavefunction](https://qm.qft.org/wave-
 ```powershell
 node tests/motion.mjs
 node tests/interaction.mjs
-node tests/fit.mjs
-node tests/calibration.mjs
+node tests/controls.mjs
 node tests/crossing.mjs
 node tests/matter.mjs
 New-Item -ItemType Directory -Force qa
 py -3.13 -I -B knight.pyw gesture
 Get-Content qa/gesture.log -Tail 14
-py -3.13 -I -B knight.pyw fit
-Get-Content qa/fit.log -Tail 2
 py -3.13 -I -B knight.pyw two
 Get-Content qa/two.log -Tail 2
 ```
 
 ## Local data and credits
 
-Calibration stores the relative palm width, 15 finger segment ratios and pinch thresholds per hand in the local WebView profile. These values stay on the device. The automated fitting example uses synthetic poses.
 
 Normal operation keeps camera frames and joint coordinates in memory. The app uses the local WebView profile under `%LOCALAPPDATA%\Project Knight` for preferences and cache. It has no cloud inference, telemetry endpoint or sign-in. Test captures in `qa/` are excluded from Git.
 

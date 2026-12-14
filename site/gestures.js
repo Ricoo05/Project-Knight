@@ -1,5 +1,5 @@
 import {Pointer} from './pointer.js';
-import {Approach,touching,released} from './calibration.js';
+import {Approach,touching,released} from './pinch.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z);
 const sub=(p,q)=>[p.x-q.x,p.y-q.y,p.z-q.z];
@@ -98,7 +98,7 @@ export class Gestures {
     }
     this.soloZoom=null;
     if(this.reopen&&c.left>.53)this.reopen=false;
-    const indexContact=touching(c)&&((c.rawGap??c.left)<c.right+.08||!c.ext[0])&&!c.tucked;
+    const indexContact=touching(c)&&(c.left<c.right+.08||!c.ext[0])&&!c.tucked;
     const targetPinch=!this.reopen&&this.canClick&&t-this.ready<920&&
       (indexContact || (!c.fist&&c.right<.27&&c.ext[0]&&c.left>.49));
     if(targetPinch&&!this.pinch){

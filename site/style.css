@@ -128,40 +128,6 @@ h1{font-size:clamp(24px,min(2.12vw,4.03vh),47px)}
 .airPointer{position:fixed;z-index:1000;pointer-events:none;width:26px;height:26px;border:1px solid #fff9;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff 0 2px,#01132180 3px 9px,transparent 10px),conic-gradient(#ffb34c var(--arc,0deg),#35dcff45 0);box-shadow:0 0 14px #00bdffad}
 .airPointer.pressed{background:#ffcb65;transform:translate(-50%,-50%) scale(.65)}
 button.aimed{outline:2px solid #ffc272;outline-offset:2px}
-#fitToggle{padding:.65em 1em;color:var(--acc);border:1px solid #72dffb60;white-space:nowrap}
-.labMode #fitToggle,#fitGuide,.fitting main,.fitting .stageText,.fitting #dial,.fitting #lens,.fitting .mesh,.fitting:not(.fitted) #float{display:none}
-#mirror{display:none}
-.fitting #mirror{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);opacity:.92;z-index:-1;pointer-events:none}
-.fitting #mirror[hidden]{display:none}
-.fitting:not(.fitted) #holo{opacity:.63}
-.fitting:not(.mini) #fitGuide{display:grid;place-items:center;pointer-events:none;position:absolute;inset:0}
-#fitGuide i{width:28vh;height:28vh;border-radius:50%;background:conic-gradient(#98ffff var(--scan,0deg),#a1ffff65 0);mask:radial-gradient(closest-side,transparent 94%,#000 95% 96%,transparent 97% 98%,#000 99%)}
-#fitGuide i{position:absolute}
-#fitGuide:not(.paired) i+i,#fitSides{display:none}
-#fitGuide.paired i{transform:translateX(-14vw);height:min(25vh,20vw);width:min(25vh,20vw)}
-#fitGuide.paired i+i{transform:translateX(14vw)}
-#fitGuide.paired #fitSides{display:grid;gap:.4em;font:.8rem Plex;color:#85ecfc;margin-bottom:1rem}
-#fitGuide:not([data-step="0"]) i{visibility:hidden}
-#fitTargets{position:absolute;inset:0}
-#fitTargets span{position:absolute;width:14px;height:14px;border:1px solid #c0faff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 6px #061018aa;background:radial-gradient(#fff 1px,transparent 2px)}
-#fitTargets span.touch{width:24px;height:24px;border-color:#ffe6ae;box-shadow:0 0 10px #ffac27}
-#fitPanel{position:absolute;left:3vw;top:50%;transform:translateY(-50%);width:clamp(188px,21vw,360px);background:linear-gradient(117deg,#03141bf7,#031118df);border-left:2px solid var(--acc);padding:1.4em 1.3em;box-shadow:0 5px 30px #0004}
-.fitLabel,#fitPanel ol{font:.73rem Plex;letter-spacing:.09em;color:var(--acc)}
-#fitStatus{font-size:1.55rem;line-height:1.14;letter-spacing:-.035em;font-weight:500;margin:.72em 0 .48em}
-#fitPrompt{font-size:.91rem;line-height:1.44;margin:0;color:#bcd1dc}
-#fitMeter{height:3px;background:#6998b54f;margin:1.3rem 0}
-#fitMeter b{display:block;width:var(--scanWidth,0%);height:100%;background:var(--acc);box-shadow:0 0 10px var(--acc)}
-#fitPanel ol{list-style:decimal-leading-zero;padding-left:2.2em;margin-bottom:0;letter-spacing:.03em}
-#fitPanel li{padding:.5em 0 .5em .4em;color:#7696a3}
-#fitPanel li.now{color:white}
-#fitPanel li.done{color:#66e8cf}
-#fitPanel li.done:after{content:'✓';float:right}
-.fitted #fitPanel ol,#fitActions{display:none}
-.fitted #fitActions{display:flex;flex-wrap:wrap;gap:.5em;pointer-events:auto}
-#fitActions #testPinch{flex:0 0 100%;padding:1em;background:#0d3748;color:#a2f3ff}
-#fitActions button{padding:.55em .82em;border:1px solid #76e5f951;background:#052537;font-size:.85em;flex:1}
-.fitting.mini #holo{filter:none}
-.fitting header,.fitting footer{background:#030f19e8}
 @media(max-width:1260px){.tag{display:none}}
 @media(max-width:1180px){.tag{display:none}.tools{gap:.36rem}.win{margin-left:0;padding-left:.28rem}#arm{display:none}}
 @media(max-width:900px){#float,.footRight #count{display:none}.tools button{padding:.6em .54em}}

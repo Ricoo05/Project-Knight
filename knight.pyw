@@ -17,7 +17,7 @@ user.GetAsyncKeyState.restype=C.c_short
 user.FindWindowW.restype=C.c_void_p
 loader=C.WinDLL(str(DEPS/'WebView2Loader.dll'))
 name='Project Knight   /   Holographic hand'
-qa=sys.argv[1] if (BASE/'qa').is_dir() and len(sys.argv)>1 and sys.argv[1] in ('camera','preview','small','mini','ion','typing','live','table','atom','two','molecule','nucleus','proton','orbital','full','gesture','fit','compactLab') else ''
+qa=sys.argv[1] if (BASE/'qa').is_dir() and len(sys.argv)>1 and sys.argv[1] in ('camera','preview','small','mini','ion','typing','live','table','atom','two','molecule','nucleus','proton','orbital','full','gesture','compactLab') else ''
 def log(msg):
     if qa:
         with open(BASE/'qa'/(qa+'.log'),'a',encoding='utf8') as f: print(str(msg),file=f)
@@ -50,7 +50,7 @@ except:
     sys.exit(1)
 clock=time.monotonic
 ORIGIN='https://project-knight.local/'
-URL=ORIGIN+'index.html'+('?check='+qa if qa else '?fit=1' if '--fit' in sys.argv else '')
+URL=ORIGIN+'index.html'+('?check='+qa if qa else '')
 # Windows 64-bit INPUT union. Only mouse and virtual-key events are used.
 class Event(C.Structure):
     _fields_=[('type',C.c_uint),('pad',C.c_uint),('dx',C.c_int),('dy',C.c_int),('data',C.c_int),('flags',C.c_uint),('time',C.c_uint),('extra',C.c_size_t)]
