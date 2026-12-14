@@ -1,12 +1,15 @@
 import {layout,animate} from './instrument.js';
 import {Gauntlet} from './scene.js';
-import {Gestures} from './gestures.js';
+import {Gestures,classify} from './gestures.js';
+import {Fitting} from './fitting.js';
+import {Aim} from './aim.js';
 import {REACH,DEFAULT_REACH} from './pointer.js';
 import {Hands,Duet} from './duet.js';
 import {openCamera,sampleFrames} from './camera.js';
 const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)],body=document.body;
 const view=new Gauntlet($('holo')),motion=new Gestures((op,payload)=>op==='palette'?choose((chosen+1)%4):op==='lab'?showLab():host(op,payload));
 const video=$('camera'),names=['Thumb','Index','Middle','Ring','Pinky'];
+const fit=new Fitting(view),aim=new Aim(motion.pointer);
 const workers={},manual=$('manual'),power=$('power');
 const hands=new Hands(),duet=new Duet((op,payload)=>op==='lab'?showLab():host(op,payload));
 let lab=null,otherPoints=null,pair=0,stopSample,drawStart=0,drawn=0,capture=0;
@@ -19,6 +22,7 @@ reach(Number(localStorage.getItem('reach'))||DEFAULT_REACH);
 all('.reach').forEach(b=>b.onclick=()=>reach(REACH[(REACH.indexOf(motion.pointer.reach)+1)%REACH.length]));
 async function showLab(){
   if(manual.open||lab?.active)return;
+  aim.reset();if(fit.active)fit.toggle(false);
   host('off');motion.enable(false,performance.now());duet.reset();
   if(mini)host('studio');
   if(!lab){
@@ -111,12 +115,13 @@ function status(){
     const val=live&&info.flex?Math.round(info.flex[i]*100):0;
     bars[i].style.width=val+'%';values[i].textContent=live?val:'—';
   }
-  $('start').querySelector('strong').textContent=motion.hold==='color'?'Next finish':'Hold a V sign';
+  $('start').querySelector('strong').textContent=motion.hold==='color'?'Next finish':motion.hold==='lab'?'Opening lab':'Hold a V sign';
   $('start').querySelector('small').textContent=motion.hold==='color'?'Release after the change':'1.5 s to enable control';
   if(otherPoints){$('start').querySelector('strong').textContent='Open both palms';$('start').querySelector('small').textContent='1.4 s for element lab'}
   meters.forEach(el=>el.style.width=(live?info.progress*100:0)+'%');
 }
 function stop(reason){
+  aim.reset();if(fit.active)fit.toggle(false);
   stopSample?.();stopSample=null;duet.reset();pair=0;otherPoints=null;lab?.lost();
   token++;running=false;mode=reason;lastSeen=0;live=false;points=null;arm=null;view.liveTo=0;
   motion.enable(false,performance.now());host('cameraOff');
@@ -150,6 +155,13 @@ function createWorker(role,id,cpu=false){
       report.hits++;lastSeen=t;
       const list=hands.order(d.result,t),[one,two]=list;
       points=one.points;otherPoints=two?.points;motion.side=motion.side||one.side;
+      if(!lab?.active&&!motion.armed&&!mini&&!two){
+        fit.sample(one,t);
+        const pose=classify(one.world,one.points,one.aspect);
+        if(aim.update(one,pose,t)){
+          motion.reset();motion.until=t+300;
+        }
+      }else aim.reset();
       if(manual.open||lab?.active){
         motion.pointer.halt();
         info={label:'Tracking',progress:0};if(!manual.open)lab.input(list,t);
@@ -160,7 +172,9 @@ function createWorker(role,id,cpu=false){
           info=duet.update(list,t,motion.armed);
         }else{
           if(pair)motion.reset();
-          duet.reset();pair=0;info=motion.update(one,t);
+          duet.reset();pair=0;
+          if(fit.active&&!fit.locked&&!mini)motion.until=t+60;
+          info=motion.update(one,t);
         }
         const pose=t-armAt<405?arm:null;
         view.track(one,pose,t);
@@ -168,7 +182,7 @@ function createWorker(role,id,cpu=false){
       }
     }else{
       motion.pointer.halt();
-      if(t-lastSeen>130){info=motion.clear(t);pair=0;otherPoints=null;duet.reset();lab?.lost()}
+      if(t-lastSeen>130){aim.reset();info=motion.clear(t);pair=0;otherPoints=null;duet.reset();lab?.lost()}
     }
     live=t-lastSeen<175&&lastSeen>0;
     if(!live)points=null;
@@ -183,6 +197,7 @@ async function start(){
     const s=await openCamera();
     if(token!==id){s.getTracks().forEach(t=>t.stop());return;}
     stream=s;
+    if(window.MediaStreamTrackProcessor){video.srcObject=s;video.play().catch(note)}
     stream.getVideoTracks()[0].onended=()=>{if(id===token)stop('error')};
     if(check){const {width,height,frameRate}=s.getVideoTracks()[0].getSettings();note(JSON.stringify({width,height,frameRate}))}
     running=true;mode='run';count=0;capture=0;fpsAt=performance.now();
@@ -212,7 +227,7 @@ function tick(t){
   if(!drawStart)drawStart=t;
   if(t-drawStart>1100){report.render=Math.round(drawn*1000/(t-drawStart));set('fps',report.render+' FPS');drawn=0;drawStart=t}
   drawn++;
-  if(live&&t-lastSeen>260){live=false;pair=0;otherPoints=null;motion.clear(t);lab?.lost();status()}
+  if(live&&t-lastSeen>260){aim.reset();live=false;pair=0;otherPoints=null;motion.clear(t);lab?.lost();status()}
   if(t-draw>47){preview(t*.001);animate(t*.001,view,mini,live,live?info.energy:0);draw=t}
   if(lab?.active)lab.frame(t,dt);
   else view.frame(t*.001,dt,mini,live?info.energy:0,live?pair:(!mini&&t>=view.liveTo?-1:0));

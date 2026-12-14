@@ -27,12 +27,13 @@
 <div id="ambient"></div>
 <div class="mesh"></div>
 <canvas id="dial"></canvas>
-<canvas id="lens"></canvas><canvas id="holo"></canvas>
-<video muted playsinline id="camera"></video>
+<canvas id="lens"></canvas><video muted playsinline id="camera"></video><canvas id="holo"></canvas>
+<div id="fitGuide"><i></i><span id="fitStatus"></span></div>
 <header id="titlebar">
   <div class="brand"><svg><use href="#logo"/></svg>PROJECT KNIGHT</div>
   <div class="tag">MOTION STUDIO</div>
   <div class="tools">
+    <button id="fitToggle">Fit glove</button>
     <button id="labToggle">Element lab</button>
     <button class="reach" title="Cycle pointer reach. A larger number requires less movement.">Reach 1.75×</button>
     <button id="power" title="Start or stop the camera"><svg><use href="#cam"/></svg><span>Starting</span><i></i></button>
@@ -72,7 +73,7 @@
     <div><svg><use href="#fist"/></svg>Hold fist<span>Stop</span></div>
   </div>
   <button id="help">All gestures <span>↗</span></button>
-  <div class="labHint">Hold both palms open for the element lab.</div>
+  <div class="labHint">Hold three fingers in standby to open the lab.</div>
 </section>
 </main>
 <div class="stageText"><div class="eyebrow"><i></i> <span id="mode">PREVIEW</span></div></div>
