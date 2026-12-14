@@ -18,7 +18,14 @@ To create a desktop shortcut, run `.\tools\shortcut.ps1` from the checkout. If t
 
 ## Motion studio
 
-**Try Fit glove** with one hand in view. In standby, point your index finger at the button, touch your thumb to the fingertip, then release. Center an open palm inside the ring for one second. The glove follows the joints in the mirrored video. Hold a V for 1.5 seconds to enable Windows input. The glove stays in the floating view. This is a visual overlay. Alignment depends on camera latency, visibility and estimated depth.
+**Fit glove** learns each hand separately. In standby, point at the button, touch your thumb to your index fingertip, then release. You can also launch directly with `py -3.13 -I -B knight.pyw --fit`.
+
+1. Center one open palm in the ring. Keep your wrist and all fingertips visible.
+2. Point with your index finger. Touch thumb to index, hold briefly, then return to pointing. Repeat when prompted.
+3. Point at **Test pinch** and tap to check that each release registers once. Use **Refit** to replace the current measurements or **Clear fit** to delete them. A saved hand only needs the open-palm step next time.
+4. Hold a V for 1.5 seconds to enable Windows input. The glove stays in the floating view.
+
+Both arms share a projection, so the gloves can touch, overlap and cross. The mirror displays the frame used for each tracking result. A single webcam estimates depth and can lose joints hidden behind the other hand.
 
 The camera starts when Knight opens. Windows input starts **off**. Show one hand to mirror it and two to animate both. With a single hand in standby, hold an index pinch to cycle the four finishes. If the elbow is outside the image, Knight estimates the forearm direction.
 
@@ -29,12 +36,12 @@ The camera starts when Knight opens. Windows input starts **off**. Show one hand
 | Click or drag | Point first, pinch and release to click. Hold for half a second and move while pinched to drag |
 | Right-click | While pointing, touch thumb to middle fingertip |
 | Scroll | Move two extended fingers up or down |
-| Zoom in compatible apps | Pinch with both hands and spread horizontally. With one hand, open your palm, make an OK sign, then vary the thumb–index gap |
+| Zoom in compatible apps | Raise both index fingers. Spread horizontally to zoom in or move together to zoom out. With one hand, keep the last three fingers extended and vary the thumb–index gap |
 | Toggle keyboard | Hold index, middle and ring fingers up for a second |
 | Pause | Show one open palm |
 | Stop | Hold a fist, remove your hands for two seconds, or press **Esc** |
 
-The amber rectangle maps to the entire primary monitor. **Reach 1.75×** is the default. Select Reach to cycle through 1×, 1.4×, 1.75× and 2.25×. Larger values need less finger travel. Start with a blank document. Gesture recognition can make mistakes. Secure desktops, sign-in and elevated applications may require physical input.
+The amber rectangle maps to the entire primary monitor. **Reach 3.5×** starts with a region about 19% of the camera width and 17% of its height. Select Reach to cycle through eight settings up to **5×**. Larger values need less finger travel. Start with a blank document. Gesture recognition can make mistakes. Secure desktops, sign-in and elevated applications may require physical input.
 
 The renderer follows the display refresh rate. Camera frames are processed separately with a one-frame queue. The FPS readout measures rendering and the Hz readout measures completed tracking updates. On a 60 Hz display the cursor can update between camera samples. Capture rate, tracking rate and latency depend on hardware, lighting and scene complexity.
 
@@ -46,7 +53,7 @@ From standby, hold **index, middle and ring fingers up for 1.2 seconds**, hold b
 
 - Pinch a sphere in the model or select **Nucleus**. Pick a proton or neutron, then a valence quark or gluon. The inset highlights the selected nucleon. Arrows cycle through all of them, including hidden ones. Positions and identifiers belong to the model.
 - **Electron orbitals** shows a sampled probability cloud for each occupied subshell. Arrows change subshells. The two colors represent signs of the wavefunction. Select **Electron** for properties. **Element properties** shows the available physical and chemical data.
-- Move two extended fingers on one hand to rotate. Spread two index fingers horizontally to zoom. For one-handed zoom, form an OK sign, then change the horizontal gap between thumb and index. Show a V to end zoom. **Full view** fills the screen and hides panels.
+- Move two extended fingers on one hand to rotate. Spread two index fingers horizontally to zoom in and bring them together to zoom out. For one-handed zoom, raise the last three fingers and change the horizontal gap between thumb and index. Show a V to end zoom. **Full view** fills the screen and hides panels.
 - Select **Freeze** to stop motion. Hold a fist for 0.8 seconds to go back. Release between steps. With a molecule open, pinch any constituent atom to inspect its element.
 
 ![Iron-56 shell model](docs/iron.png)
@@ -71,6 +78,7 @@ The hydrogenic reference uses the [radial wavefunction](https://qm.qft.org/wave-
 node tests/motion.mjs
 node tests/interaction.mjs
 node tests/fit.mjs
+node tests/calibration.mjs
 node tests/matter.mjs
 New-Item -ItemType Directory -Force qa
 py -3.13 -I -B knight.pyw gesture
@@ -80,6 +88,8 @@ Get-Content qa/fit.log -Tail 2
 ```
 
 ## Local data and credits
+
+Calibration stores the relative palm width, 15 finger segment ratios and pinch thresholds per hand in the local WebView profile. These values stay on the device. The automated fitting example uses synthetic poses.
 
 Normal operation keeps camera frames and joint coordinates in memory. The app uses the local WebView profile under `%LOCALAPPDATA%\Project Knight` for preferences and cache. It has no cloud inference, telemetry endpoint or sign-in. Test captures in `qa/` are excluded from Git.
 

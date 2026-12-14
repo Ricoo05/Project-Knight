@@ -1,6 +1,6 @@
 import * as T from './lib/three.module.min.js';
 import {lightRig} from './finish.js';
-import {fitLandmark} from './fitting.js';
+import {projectHand} from './fitting.js';
 import {armKit,palmKit,rotor,fingerKit,palette,schemes,uni} from './metal.js';
 const V=T.Vector3,Q=T.Quaternion,clamp=T.MathUtils.clamp;
 const axis=new V(0,1,0),starts=[1,5,9,13,17];
@@ -67,7 +67,7 @@ export class Gauntlet{
     this.r.setPixelRatio(Math.min(1.65,devicePixelRatio));this.r.setSize(w,h,false);
     this.cam.aspect=w/h;this.cam.updateProjectionMatrix();
   }
-  track(data,arm,time){
+  track(data,arm,time,frame){
     const p=data.points,w=data.world;
     if(!w||!w.length)return;
     const aspect=data.aspect;
@@ -80,8 +80,10 @@ export class Gauntlet{
       const image=new V((p[0].x-p[i].x)*aspect,p[0].y-p[i].y,(p[0].z-p[i].z)*aspect).divideScalar(span);
       return local.lerp(image,.24);
     });
-    if(this.fitted){
-      const xyz=p.map(q=>new V(...fitLandmark(q,aspect,this.cam)));
+    this.anchored=!!(frame||this.fitted);
+    this.profile=data.profile;
+    if(this.anchored){
+      const xyz=projectHand(data,this.cam,frame).map(q=>new V(...q));
       this.wrist=xyz[0].clone();
       this.fitScale=Math.max(.03,xyz[0].distanceTo(xyz[9]));
       raw=xyz.map(q=>q.sub(this.wrist).divideScalar(this.fitScale));
@@ -93,9 +95,10 @@ export class Gauntlet{
       let next=data.side==='Left'?-1:1;
       this.newSide=next===this.side?0:this.newSide+1;
       if(this.newSide>=6){this.side=next;this.newSide=0;}
-      for(let i=0;i<raw.length;i++)this.raw[i].lerp(raw[i],clamp(.45+this.raw[i].distanceTo(raw[i])*3,.43,.94));
+      if(this.anchored)this.raw=raw;
+      else for(let i=0;i<raw.length;i++)this.raw[i].lerp(raw[i],clamp(.45+this.raw[i].distanceTo(raw[i])*3,.43,.94));
     }
-    this.liveTo=time+330;
+    this.liveTo=time+(this.fitted?145:330);
     const mx=1-(p[0].x+p[9].x)*.5,my=(p[0].y+p[9].y)*.5;
     this.mx=mx;
     this.tgt.set(clamp((mx-.5)*this.cam.aspect*1.7,-.86,.86),clamp((.52-my)*2.02,-.55,.34),0);
@@ -116,7 +119,8 @@ export class Gauntlet{
     let s=1-Math.exp(-dt*37),a=1-Math.exp(-dt*23);
     let targetQ, foreQ,dirs=lengths.map(()=>[]),stretch=lengths.map(()=>[1,1,1]);
     const idleX=new V(1,0,0);
-    if(this.fitted&&live)s=1;
+    const anchored=this.anchored&&live;
+    if(anchored)s=1;
     if(live){
       this.u.forEach((v,i)=>v.lerp(this.raw[i],s));
       const p=this.u;
@@ -130,7 +134,7 @@ export class Gauntlet{
         if(i===0)guide=n.clone().multiplyScalar(this.side).negate();
         for(let j=0;j<3;j++){
           let b=p[at+j+1].clone().sub(p[at+j]);
-          stretch[i][j]=this.fitted?b.length()/lengths[i][j]:clamp(.55+.45*b.length()/lengths[i][j],.81,1.17);
+          stretch[i][j]=anchored?Math.max(.001,b.length()/lengths[i][j]):clamp(.55+.45*b.length()/lengths[i][j],.81,1.17);
           let q=orientation(b.normalize(),guide);
           guide=idleX.clone().applyQuaternion(q);
           dirs[i].push(q);
@@ -158,12 +162,7 @@ export class Gauntlet{
       center.x=pair*Math.min(this.cam.aspect*.535,.91);
       center.y=-.08+.041*Math.sin(t*.81);
     }
-    if(live){
-      if(pair){
-        const separation=mini?.65:Math.min(1.12,this.cam.aspect*.556);
-        center.x=pair*separation+clamp((this.mx-.5-pair*.17)*1.25,-.24,.24);
-        center.y=mini?-.15:this.tgt.y*.73-.14;
-      }
+    if(live&&!anchored){
       const box=new T.Box3().setFromPoints(this.u);
       let centerPalm=new V(0,.49,0).applyQuaternion(this.palm.quaternion);
       const lim=mini?1.26:this.cam.aspect*(innerWidth<1140?.83:.94);
@@ -173,17 +172,23 @@ export class Gauntlet{
     }
     center.sub(new V(0,.49,0).applyQuaternion(this.palm.quaternion).multiply(this.root.scale));
     this.root.position.lerp(center,live?a:fade);
-    if(this.fitted&&live){
+    if(anchored){
       this.root.scale.setScalar(this.fitScale);
       this.root.position.copy(this.wrist);
     }
     const side=live?this.side:1;
+    const shape=anchored&&this.profile;
+    const width=shape?clamp(shape.width/.69,.8,1.32):1;
+    this.palm.scale.set(width,1,Math.sqrt(width));
+    this.arm.scale.set(Math.sqrt(width),1,Math.sqrt(width));
     for(let i=0;i<5;i++){
       let base=new V(...bases[i]);base.x*=side;base.applyQuaternion(this.palm.quaternion);
-      if(live)base.lerp(this.u[starts[i]],this.fitted?1:.26);
+      if(live)base.lerp(this.u[starts[i]],anchored?1:.26);
       let finger=base;
       for(let j=0;j<3;j++){
         let b=this.bones[i][j]; b.position.lerp(finger,j===0?fade:1);
+        const size=shape?clamp(.58*width+.42*shape.lengths[i*3+j]/lengths[i][j],.78,1.32):1;
+        b.scale.x=b.scale.z=size;
         b.quaternion.slerp(dirs[i][j],fade);
         b.scale.y+=(stretch[i][j]-b.scale.y)*fade;
         finger=new V(0,lengths[i][j]*b.scale.y,0).applyQuaternion(b.quaternion).add(b.position);

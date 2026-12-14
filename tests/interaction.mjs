@@ -7,11 +7,12 @@ import { Assembly,molecule } from '../site/atoms.js';
 let commands=[];
 const send=(name,args)=>commands.push([name,args]);
 const ptr=new Pointer(send);
-assert.equal(ptr.reach,1.75);
+assert.equal(ptr.reach,3.5);
+assert(ptr.width<.2&&ptr.height<.17);
 for(let r of REACH){
   ptr.setReach(r);
   for(let x of [0,1])for(let y of [0,1]){
-    const raw={x:.5+(.5-x)*ptr.width*1.001,y:.435+(y-.5)*ptr.height*1.001};
+    const raw={x:.5+(.5-x)*ptr.width*1.001,y:ptr.centerY+(y-.5)*ptr.height*1.001};
     const mapped=ptr.map(raw);
     ptr.push(mapped.x,mapped.y,commands.length*33);
     assert.deepEqual(ptr.position,{x,y});
@@ -60,4 +61,4 @@ for(const [i,e] of elements.entries()){
     for(let [u,v] of m.bonds)assert(m.atoms[u]&&m.atoms[v]);
   }
 }
-console.log('PASS: all four reach settings, 60 Hz in-between update, no motion after stop, wrist continuity, zoom, lab, fist, 118 atom meshes and '+examples+' element / molecule pairings.');
+console.log('PASS: all eight reach settings, 60 Hz in-between update, no motion after stop, wrist continuity, zoom, lab, fist, 118 atom meshes and '+examples+' element / molecule pairings.');

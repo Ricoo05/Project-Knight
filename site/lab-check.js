@@ -10,10 +10,33 @@ export function fitCheck(fit,view){
   const world=coords.map(([x,y])=>({x:-x*.08,y:-y*.08,z:0}));
   const hand={points,world,aspect,side:'Right'};
   fit.toggle(true);
-  for(let t=0;t<=1100;t+=50)fit.sample(hand,t);
-  if(!fit.locked)throw Error('Glove alignment failure');
+  const point=structuredClone(hand);
+  for(let j of [9,13,17]){
+    for(const space of ['world','points']){
+      point[space][j+3]={...point[space][j]};
+      point[space][j+2]={...point[space][j+1],z:.05};
+    }
+  }
+  const pinch=structuredClone(point);
+  for(const space of ['world','points'])pinch[space][4]={...pinch[space][8]};
+  let t=0;
+  for(const pose of [hand,point,pinch,point,pinch,point]){
+    fit.prepare(pose);
+    for(let i=0;i<22;i++)fit.sample(pose,t+=45);
+  }
+  if(!fit.locked)throw Error('Glove alignment failure '+fit.cal.phase);
+  fit.prepare(hand);fit.sample(hand,t+50);
   view.track(hand,null,performance.now()+8500);
   view.frame(performance.now()*.001,.03,false,0);
+  view.sc.updateMatrixWorld(true);
+  for(let finger=0;finger<5;finger++){
+    const tip=view.bones[finger][2],index=4*(finger+1);
+    const end=tip.localToWorld(tip.position.clone().set(0,[.302,.249,.267,.252,.211][finger],0)).project(view.cam);
+    const target=hand.points[index],s=Math.min(1,view.cam.aspect/aspect);
+    if(Math.abs(end.x-(1-2*target.x)*s*aspect/view.cam.aspect)>1e-5||
+       Math.abs(end.y-(1-2*target.y)*s)>1e-5)throw Error('Glove endpoint mismatch '+index);
+  }
+  note('PASS all five rendered fingertip endpoints');
   window.report.fitting='PASS';
 }
 
@@ -26,7 +49,7 @@ export async function exercise(lab){
   const pinch={ext:[false,false,false,false],left:.16};
   let t=performance.now()+1000;
   function aim(x,y){
-    Object.assign(h.points[8],{x:.5+(.5-x/innerWidth)*ptr.width,y:.435+(y/innerHeight-.5)*ptr.height});
+    Object.assign(h.points[8],{x:.5+(.5-x/innerWidth)*ptr.width,y:ptr.centerY+(y/innerHeight-.5)*ptr.height});
     lab.input([h],t+=400,[point]);
   }
   function tap(){
@@ -63,6 +86,9 @@ export async function exercise(lab){
   check(lab.target===z&&lab.rot.x===rot.x&&lab.rot.z===rot.z,'No vertical zoom or tilt');
   b.points[8].x+=.21;pair();
   check(lab.full,'Full horizontal zoom');
+  b.points[8].x-=.105;pair();
+  check(!lab.full&&lab.target<1.6,'Two-hand zoom out');
+  b.points[8].x+=.105;pair();
   lab.input([h],t+=33,[point]);
   check(lab.full,'One-hand transition stays at full zoom');
   lab.back();
@@ -71,6 +97,8 @@ export async function exercise(lab){
   lab.input([h],t+=400,[ok]);h.points[4].x+=.07;
   lab.input([h],t+=33,[{...ok,left:.8}]);
   check(lab.full,'Single-hand zoom');
+  h.points[4].x-=.06;lab.input([h],t+=33,[ok]);
+  check(!lab.full&&lab.target<1.5,'Single-hand zoom out');
   lab.back();lab.table();
   const r=lab.cells[7].getBoundingClientRect();aim(r.x+r.width/2,r.y+r.height/2);
   for(let i=0;i<12;i++)lab.input([h],t+=100,[point]);

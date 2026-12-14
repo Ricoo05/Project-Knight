@@ -300,7 +300,7 @@ export class Lab{
     if(!hands.length){this.lost();return}
     if(t-this.lastInput>260)this.lost();
     this.lastInput=t;
-    const pair=hands.length===2&&poses.every(c=>c.ext[0]&&!c.open||c.left<.32&&!c.tucked);
+    const pair=hands.length===2&&!!poses[0].open===!!poses[1].open&&poses.every(c=>c.ext[0]||c.left<.5&&!c.tucked);
     const previous=hands.findIndex(hand=>hand.side===this.side);
     const active=!pair&&previous>=0&&(this.aim.down||this.aim.hover&&poses[previous].left<.44)?previous:
       !pair&&poses.length===2&&(!poses[0].ext[0]||poses[0].open)&&poses[1].point?1:0;
@@ -309,19 +309,18 @@ export class Lab{
       this.pair=pair;this.side=h.side;
       this.span=this.solo=this.finger=null;this.aim.reset();
     }
-    const back=poses.some(v=>v.fist&&(v.tucked||v.left>.43||!this.aim.down&&!this.aim.hover&&!this.solo));
-    const swap=!pair&&hands.length===1&&c.open&&!this.solo&&!this.full&&this.detail&&this.model.example&&['atom','molecule'].includes(this.kind);
-    const action=back?'back':swap?'swap':'';
+    const back=poses.some(v=>v.fist&&(v.tucked||v.left>.47||!pair&&!this.aim.down&&!this.aim.hover&&!this.solo));
+    const action=back?'back':'';
     if(!action)this.latched=false;
     if(action!==this.held){this.held=action;this.since=t}
     if(action){
       this.finger=this.span=this.solo=null;this.aim.reset();
       if(this.latched)return;
-      const progress=(t-this.since)/(back?800:1050);
-      this.tip(back?'Going back':'Switching model',progress);
+      const progress=(t-this.since)/800;
+      this.tip('Going back',progress);
       if(progress>=1){
         this.latched=true;
-        if(back)this.back();else this.switchModel();
+        this.back();
         this.lock=t+370;
       }
       return;
@@ -330,29 +329,38 @@ export class Lab{
       this.aim.reset();this.finger=null;
       const gap=Math.abs(hands[0].points[8].x-hands[1].points[8].x)*h.aspect;
       if(this.detail){
-        this.adjust(gap,3.45);
+        this.adjust(gap,5.45);
         this.tip('Move horizontally to zoom');
       }else{
         this.span=Math.min(gap,this.span??gap);
-        this.tip('Spread to inspect '+this.chosen.name,(gap-this.span)/.13);
-        if(gap-this.span>.13)this.inspect();
+        this.tip('Spread to inspect '+this.chosen.name,(gap-this.span)/.085);
+        if(gap-this.span>.085)this.inspect();
       }
       return;
     }
     const ok=c.ext[1]&&c.ext[2]&&c.ext[3];
     if(this.detail&&!this.aim.down&&!c.tucked&&
-      (this.solo||c.left<.32&&(ok||!this.aim.hover)||this.full&&c.point&&thumbSpan(h)>.65)){
+      (this.solo||ok||c.left<=.32&&!this.aim.hover||this.full&&c.point&&thumbSpan(h)>.65)){
       this.finger=null;this.aim.reset();
       this.solo??={palm:Math.max(.055,Math.hypot((h.points[0].x-h.points[9].x)*h.aspect,h.points[0].y-h.points[9].y))};
-      this.adjust(Math.abs(h.points[4].x-p.x)*h.aspect/this.solo.palm,1.34);
+      const gap=Math.abs(h.points[4].x-p.x)*h.aspect/this.solo.palm;
+      this.solo.initial??=gap;
+      if(Math.abs(this.solo.initial-gap)>.09)this.solo.zoomed=true;
+      if(this.solo.zoomed)this.adjust(gap,1.62);
+      else if(this.span===null)this.adjust(gap,1.62);
+      if(c.open&&!this.solo.zoomed&&!this.full&&this.model.example&&['atom','molecule'].includes(this.kind)){
+        this.solo.since??=t;
+        if(!this.swapHeld&&t-this.solo.since>=1200){this.switchModel();this.swapHeld=true;return}
+      }else this.swapHeld=false;
       if(c.two||(!ok&&c.left>.5&&!c.point)){this.solo=this.span=null}
       else if(!ok&&c.point&&c.left>.49){
         this.solo.end??=t;
         if(t-this.solo.end>650)this.solo=this.span=null;
       }
-      this.tip('Open or close thumb and index horizontally  ·  V to release zoom');
+      this.tip('Change the thumb–index gap to zoom  ·  V to release zoom');
       return;
     }
+    this.swapHeld=false;
     this.span=null;
     if(this.detail&&c.two){
       this.aim.reset();

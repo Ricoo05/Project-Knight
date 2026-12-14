@@ -27,21 +27,30 @@
 <div id="ambient"></div>
 <div class="mesh"></div>
 <canvas id="dial"></canvas>
-<canvas id="lens"></canvas><video muted playsinline id="camera"></video><canvas id="holo"></canvas>
-<div id="fitGuide"><i></i><span id="fitStatus"></span></div>
+<canvas id="lens"></canvas><video muted playsinline id="camera"></video><canvas id="mirror"></canvas><canvas id="holo"></canvas>
+<div id="fitGuide">
+  <i></i><div id="fitTargets"></div>
+  <div id="fitPanel">
+    <div class="fitLabel" id="fitLabel">HAND CALIBRATION</div>
+    <h2 id="fitStatus"></h2><p id="fitPrompt"></p>
+    <div id="fitMeter"><b></b></div>
+    <ol><li>Open palm</li><li>Point</li><li>First pinch</li><li>Second pinch</li></ol>
+    <div id="fitActions"><button id="testPinch">Test pinch</button><button id="recalibrate">Refit</button><button id="forgetFit">Clear fit</button></div>
+  </div>
+</div>
 <header id="titlebar">
   <div class="brand"><svg><use href="#logo"/></svg>PROJECT KNIGHT</div>
   <div class="tag">MOTION STUDIO</div>
   <div class="tools">
     <button id="fitToggle">Fit glove</button>
     <button id="labToggle">Element lab</button>
-    <button class="reach" title="Cycle pointer reach. A larger number requires less movement.">Reach 1.75×</button>
+    <button class="reach" title="Cycle pointer reach. A larger number requires less movement.">Reach 3.5×</button>
     <button id="power" title="Start or stop the camera"><svg><use href="#cam"/></svg><span>Starting</span><i></i></button>
     <button id="float" title="Open floating view"><svg><use href="#tray"/></svg>Float</button>
     <div class="win"><button data-op="min" title="Minimize"><svg><path d="M3 9h12"/></svg></button><button data-op="max" title="Maximize or restore"><svg><rect x="4" y="4" width="10" height="10" rx="1"/></svg></button><button data-op="close" title="Close"><svg><use href="#cross"/></svg></button></div>
   </div>
   <div class="miniTools">
-    <button class="reach" title="Cycle pointer reach">1.75×</button>
+    <button class="reach" title="Cycle pointer reach">3.5×</button>
     <button id="flip" title="Move to opposite side">⇄</button>
     <button data-op="studio" title="Return to studio"><svg><use href="#expand"/></svg></button>
     <button data-op="close" title="Close"><svg><use href="#cross"/></svg></button>
@@ -99,8 +108,8 @@
     <dt>Enable</dt><dd>Spread your index and middle fingers into a V. Hold for 1.5 seconds.</dd>
     <dt>Move</dt><dd>Point with just your index finger. Keep the thumb out. Open your palm to pause.</dd>
     <dt>Reach</dt><dd>The small rectangle in the camera panel maps to the entire screen. Increase Reach to cover it with less movement.</dd>
-    <dt>Fit glove</dt><dd>Point and pinch Fit glove. Hold an open palm in the ring for one second. Then hold a V to start.</dd>
-    <dt>Zoom</dt><dd>Pinch with both hands and spread horizontally. With one hand, make an OK sign and change the thumb–index gap.</dd>
+    <dt>Fit glove</dt><dd>Center an open palm. Point, then pinch and release twice as prompted. Try Test pinch before holding a V to start.</dd>
+    <dt>Zoom</dt><dd>Point both index fingers up. Move them apart or together. With one hand keep three fingers raised and vary the thumb–index gap.</dd>
     <dt>Element lab</dt><dd>In standby hold three fingers up for 1.2 seconds. Point and pinch to select. Move a V to rotate. Hold a fist to go back.</dd>
     <dt>Click</dt><dd>Point first. Touch thumb to index and release. Repeat twice for a double-click.</dd>
     <dt>Right-click</dt><dd>Keep pointing. Touch your thumb to the middle fingertip and release.</dd>

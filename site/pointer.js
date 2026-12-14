@@ -1,7 +1,7 @@
 // The reach multiplier changes the fingertip travel needed to span the primary monitor.
 // All distances are normalized. 60 Hz output is independent of the camera sample rate.
-export const REACH=[1,1.4,1.75,2.25];
-export const DEFAULT_REACH=1.75;
+export const REACH=[1,1.4,1.75,2.25,2.75,3.5,4.25,5];
+export const DEFAULT_REACH=3.5;
 const clamp=n=>Math.max(0,Math.min(1,n));
 const distance=(dx,dy)=>Math.hypot(dx,dy*.5625);
 export class Pointer {
@@ -12,12 +12,12 @@ export class Pointer {
   setReach(value){
     this.reach=REACH.includes(value)?value:DEFAULT_REACH;
     this.width=.68/this.reach;
-    this.height=.59/this.reach;
+    this.height=.59/this.reach;this.centerY=.34;
     this.reset();
   }
   // Return unclipped coordinates so dragging past an edge keeps the correct offset.
   map(tip){
-    return {x:.5+(.50-tip.x)/this.width, y:.5+(tip.y-.435)/this.height};
+    return {x:.5+(.50-tip.x)/this.width, y:.5+(tip.y-this.centerY)/this.height};
   }
   reset(){
     this.position=null;

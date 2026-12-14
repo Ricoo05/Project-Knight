@@ -50,7 +50,7 @@ except:
     sys.exit(1)
 clock=time.monotonic
 ORIGIN='https://project-knight.local/'
-URL=ORIGIN+'index.html'+('?check='+qa if qa else '')
+URL=ORIGIN+'index.html'+('?check='+qa if qa else '?fit=1' if '--fit' in sys.argv else '')
 # Windows 64-bit INPUT union. Only mouse and virtual-key events are used.
 class Event(C.Structure):
     _fields_=[('type',C.c_uint),('pad',C.c_uint),('dx',C.c_int),('dy',C.c_int),('data',C.c_int),('flags',C.c_uint),('time',C.c_uint),('extra',C.c_size_t)]

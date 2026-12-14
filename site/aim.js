@@ -1,7 +1,8 @@
+import {Approach,touching,released} from './calibration.js';
 // The camera cursor and hit test share viewport coordinates, including DPI scaling.
 export class Aim{
   constructor(pointer){
-    this.pointer=pointer;
+    this.pointer=pointer;this.approach=new Approach();
     this.dot=document.createElement('div');
     this.dot.className='airPointer';
     document.body.append(this.dot);
@@ -12,6 +13,7 @@ export class Aim{
     this.dot.hidden=true;
     this.hover=this.down=this.pos=null;
     this.last=-Infinity;
+    this.approach.reset();this.releasing=0;
   }
   update(h,c,t,{pick,activate,dwell=0,highlight}={}){
     const dialog=document.querySelector('dialog[open]'),container=dialog||document.body;
@@ -21,7 +23,8 @@ export class Aim{
     if(c.tucked){this.reset();return false}
     if(this.down){
       if(t-this.began>1650){this.reset();return false}
-      if(c.left>.49){
+      if(!released(c))this.releasing=0;
+      else if(c.left>=.56||++this.releasing>=2){
         const hit=this.down;
         this.reset();
         if(hit instanceof HTMLElement){if(hit.isConnected&&hit.getClientRects().length)hit.click()}
@@ -29,9 +32,11 @@ export class Aim{
       }
       return true;
     }
-    if(c.left<.335&&this.hover&&t-this.last<245){
+    if(touching(c)&&this.hover&&t-this.last<320){
       this.down=this.hover;this.began=t;this.dot.classList.add('pressed');return true;
     }
+    const closing=this.approach.hold(c,t);
+    if(closing&&this.hover&&t-this.last<300)return true;
     if(!c.ext[0]||c.left<.47||c.open||c.three||c.two){
       if(t-this.last>225)this.reset();
       return !!this.hover&&c.left<.43;

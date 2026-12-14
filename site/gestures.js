@@ -1,4 +1,5 @@
 import {Pointer} from './pointer.js';
+import {Approach,touching,released} from './calibration.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z);
 const sub=(p,q)=>[p.x-q.x,p.y-q.y,p.z-q.z];
@@ -38,7 +39,7 @@ export class Gestures {
     this.pinch='';this.canClick=false;this.hold='';this.progress=0;
     this.pointer.reset();this.scrollY=null;this.ready=0;this.latched=false;this.stable=0;
     this.lastTap=-1000;this.colorHeld=false;
-    this.soloZoom=null;this.releasing=0;this.reopen=false;this.lastGap=null;
+    this.soloZoom=null;this.releasing=0;this.reopen=false;this.approach=new Approach();
   }
   enable(value,t){
     this.armed=value;this.reset();this.until=t+(value?140:470);
@@ -59,7 +60,7 @@ export class Gestures {
     if(this.side!==data.side||t-this.last>235)this.reset();
     this.side=data.side;this.last=t;
     const p=data.points,c=forced||classify(data.world,p,data.aspect);
-    const lastGap=this.lastGap;this.lastGap=c.left;
+    const closing=this.approach.hold(c,t);
     let label='Tracking',energy=clamp(1.1-c.left);
     if(c.fist)label='Fist';
     else if(c.left<.31)label='Pinch';
@@ -85,19 +86,20 @@ export class Gestures {
     if(!pointing&&!this.drag)this.pointer.halt();
     // A raised middle, ring and little finger distinguish zoom from a pointer click.
     const ok=c.ext[1]&&c.ext[2]&&c.ext[3];
-    if(!this.pinch&&ok&&(this.soloZoom!==null||(!this.canClick&&c.left<.32))){
-      const span=thumbSpan(data);
-      this.soloZoom??=span;
-      const delta=span-this.soloZoom;
-      if(Math.abs(delta)>.135&&t-(this.lastZoom||0)>95){
-        this.send('zoom',{dir:Math.sign(delta)});this.soloZoom=span;this.lastZoom=t;
+    if(!this.pinch&&ok&&(!this.canClick||c.open||this.soloZoom)){
+      const a=data.aspect||1;
+      const span=Math.abs(p[4].x-p[8].x)*a;
+      this.soloZoom??={span,palm:Math.max(.055,Math.hypot((p[0].x-p[9].x)*a,p[0].y-p[9].y))};
+      const delta=(span-this.soloZoom.span)/this.soloZoom.palm;
+      if(Math.abs(delta)>.14&&t-(this.lastZoom||0)>85){
+        this.send('zoom',{dir:Math.sign(delta)});this.soloZoom.span=span;this.lastZoom=t;
       }
-      this.scrollY=null;this.hold='';this.progress=0;
-      return info('Zoom');
+      this.scrollY=null;this.hold='';this.progress=0;this.canClick=false;
+      return info(t-this.lastZoom<600?'Zoom':'Zoom ready');
     }
     this.soloZoom=null;
     if(this.reopen&&c.left>.53)this.reopen=false;
-    const indexContact=c.left<.32&&(c.left<c.right+.04||!c.ext[0])&&!c.tucked;
+    const indexContact=touching(c)&&((c.rawGap??c.left)<c.right+.08||!c.ext[0])&&!c.tucked;
     const targetPinch=!this.reopen&&this.canClick&&t-this.ready<920&&
       (indexContact || (!c.fist&&c.right<.27&&c.ext[0]&&c.left>.49));
     if(targetPinch&&!this.pinch){
@@ -106,7 +108,7 @@ export class Gestures {
       this.releasing=0;this.anchor=null;this.scrollY=null;
       this.hold='';this.progress=0;return info('Pinch');
     }
-    const stopFist=c.fist&&(c.tucked||this.pinch!=='left'||c.left>.48);
+    const stopFist=c.fist&&(c.tucked||this.pinch!=='left');
     if(stopFist){
       if(this.drag)this.send('release');
       this.pointer.halt();this.drag=false;this.pinch='';this.canClick=false;
@@ -116,7 +118,7 @@ export class Gestures {
     if(!this.pinch&&this.held('keys',c.three&&!this.latched,t,1050,()=>{this.send('keys');this.latched=true;this.until=t+440;}))return info('Keyboard');
     if(this.pinch){
       const left=this.pinch==='left',gap=left?c.left:c.right;
-      if(gap>(left?.48:.435)){
+      if(left?released(c):gap>.435){
         // A clear release fires immediately. Require two samples for marginal openings.
         if(++this.releasing<2&&gap<.56)return info('Pinch');
         this.pointer.halt();
@@ -153,7 +155,7 @@ export class Gestures {
     if(pointing){
       this.stable++;
       this.canClick=true;this.ready=t;
-      if(prev&&c.left<.61&&lastGap!==null&&lastGap-c.left>.055){
+      if(prev&&closing){
         this.pointer.halt();return info('Pointer');
       }
       if(t-this.lastTap>90||!prev||Math.hypot(ix-prev.x,iy-prev.y)>.018)this.pointer.push(ix,iy,t);
