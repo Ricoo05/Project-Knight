@@ -8,7 +8,7 @@ export class Approach{
     const last=this.last;
     this.last=c.left;
     if(c.left>.92||c.left>(last??0)+.08)this.until=0;
-    else if(last!=null&&last-c.left>.062&&c.left<.89)this.until=t+145;
+    else if(last!=null&&last-c.left>.085&&c.left<.89)this.until=t+75;
     return t<this.until;
   }
 }

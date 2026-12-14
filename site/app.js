@@ -35,6 +35,9 @@ let running=false,mini=false,live=false,stream,token=0,mode='off',lastSeen=0,pre
 const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text};
 $('flex').innerHTML=names.map(n=>'<div class="finger"><span>'+n+'</span><div><i></i></div><output>—</output></div>').join('');
 const bars=all('.finger i'),values=all('.finger output'),meters=all('.meter');
+const powerLabel=power.querySelector('span'),compactKey=document.querySelector('#compact button');
+const startLabel=$('start').querySelector('strong'),startHint=$('start').querySelector('small');
+const updateText=(node,value)=>{if(node.textContent!==value)node.textContent=value};
 function choose(i){
   chosen=i;view.look(i);
   all('.palette button').forEach((b,j)=>b.classList.toggle('chosen',i===j));
@@ -101,7 +104,7 @@ function status(){
   body.classList.toggle('live',live);body.classList.toggle('running',running);
   set('status',live?info.label:mode==='loading'?'Initializing':mode==='error'?'No camera':running?'Show a hand':'Camera off');
   set('hint',live?(otherPoints?'Both hands tracked. Click Periodic table to open the lab.':'Point at a control and pinch to select.'):mode==='loading'?'Starting local vision models.':mode==='error'?'Check camera access and close other camera apps. Then retry.':running?'Show one or both hands to start tracking.':'Turn on the camera to mirror your hands in real time.');
-  power.querySelector('span').textContent=mode==='loading'?'Starting':running?'Camera on':mode==='error'?'Retry camera':'Start camera';
+  updateText(powerLabel,mode==='loading'?'Starting':running?'Camera on':mode==='error'?'Retry camera':'Start camera');
   set('mode',live?'LIVE MIRROR':running?'SEARCHING':'PREVIEW');
   set('side',live?otherPoints?'BOTH HANDS':motion.side.toUpperCase()+' HAND':running?'SCANNING':'OFFLINE');
   set('count',live?otherPoints?'42 JOINTS':'21 JOINTS':'0 JOINTS');
@@ -109,13 +112,15 @@ function status(){
   set('link',a?'Enabled':'Standby');
   set('activity',a?(live?info.label:'Paused'):info.progress?info.label:'Standby');
   set('smallHint',a?otherPoints?'Spread to zoom  ·  Fist to stop':'Fist to stop  ·  Esc for instant stop':running?'V to start  ·  Open palm for studio':'Expand to start camera');
-  document.querySelector('#compact button').disabled=!a;
-  for(let i=0;i<5;i++){
+  if(compactKey.disabled===a)compactKey.disabled=!a;
+  if(!mini&&!lab?.active)for(let i=0;i<5;i++){
     const val=live&&info.flex?Math.round(info.flex[i]*100):0;
-    bars[i].style.width=val+'%';values[i].textContent=live?val:'—';
+    const width=val+'%';
+    if(bars[i].style.width!==width)bars[i].style.width=width;
+    updateText(values[i],live?String(val):'—');
   }
-  $('start').querySelector('strong').textContent=motion.hold==='color'?'Next finish':'Hold a V sign';
-  $('start').querySelector('small').textContent=motion.hold==='color'?'Release after the change':'One hand for 1.5 seconds';
+  updateText(startLabel,motion.hold==='color'?'Next finish':'Hold a V sign');
+  updateText(startHint,motion.hold==='color'?'Release after the change':'One hand for 1.5 seconds');
   meters.forEach(el=>el.style.width=(live?info.progress*100:0)+'%');
 }
 function stop(reason){
@@ -191,6 +196,7 @@ function createWorker(role,id,cpu=false){
         }
       }
       if(!manual.open&&!lab?.active){
+        if(check==='camera'&&report.hand>9)measureAt=d.at;
         const visible=hands.visual(t),pose=t-armAt<405?arm:null;
         pair=visible.length===2?1:0;
         view.track(visible[0],pose,t);
@@ -202,7 +208,7 @@ function createWorker(role,id,cpu=false){
     }
     live=t-lastSeen<175&&lastSeen>0;
     if(!live)points=null;
-    status();
+    if(t-labelAt>62||info.label!==lastLabel){status();labelAt=t;lastLabel=info.label}
   };
   worker.postMessage({init:role,cpu});
 }
@@ -245,7 +251,8 @@ function feed(role,t,frame,w,h){
     worker.postMessage({at:t,image,token},[image]);
   }).catch(e=>{worker.busy=false;note(e);});
 }
-let draw=0;
+let draw=0,labelAt=0,lastLabel='',measureAt=null;
+const submissionTimes=[];
 function tick(t){
   if(motion.armed&&!lab?.active)motion.pointer.tick(performance.now());
   const dt=prev?Math.min(.09,(t-prev)*.001):1;prev=t;
@@ -253,13 +260,25 @@ function tick(t){
   if(t-drawStart>1100){report.render=Math.round(drawn*1000/(t-drawStart));set('fps',report.render+' FPS');drawn=0;drawStart=t}
   drawn++;
   if(live&&t-lastSeen>260){aim.reset();live=false;pair=0;otherPoints=null;motion.clear(t);lab?.lost();status()}
+  if(lab?.active)lab.frame(t,dt);
+  else view.frame(performance.now()*.001,dt,mini,live?info.energy:0,check==='two'?1:live?pair:(!mini&&t>=view.liveTo?-1:0));
+  // Time the first draw submission for each fresh pose, excluding camera
+  // exposure, USB transport, GPU completion and display scanout.
+  if(measureAt!==null){
+    submissionTimes.push(performance.now()-measureAt);
+    measureAt=null;
+    if(submissionTimes.length%15===0){
+      const sorted=submissionTimes.slice().sort((a,b)=>a-b);
+      report.drawSamples=sorted.length;
+      report.drawMedianMs=sorted[Math.floor(sorted.length*.5)];
+      report.drawP95Ms=sorted[Math.ceil(sorted.length*.95)-1];
+    }
+  }
   if(t-draw>47){
     if(!lab?.active)preview(t*.001);
     if(!lab?.full)animate(t*.001,view,mini,live,live?info.energy:0);
     draw=t;
   }
-  if(lab?.active)lab.frame(t,dt);
-  else view.frame(t*.001,dt,mini,live?info.energy:0,check==='two'?1:live?pair:(!mini&&t>=view.liveTo?-1:0));
   requestAnimationFrame(tick);
 }
 status();requestAnimationFrame(tick);

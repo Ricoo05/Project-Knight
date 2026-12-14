@@ -45,13 +45,13 @@ export class Aim{
     const u=Math.max(1,Math.min(innerWidth-1,x*innerWidth)),v=Math.max(1,Math.min(innerHeight-1,y*innerHeight));
     if(!this.pos)this.pos={x:u,y:v};
     const f=this.pos,d=Math.hypot(u-f.x,v-f.y);
-    const k=d>40?.88:d>12?.57:.27;
+    const k=d>35?1:d>10?.82:.4;
     if(d>1.5){f.x+=(u-f.x)*k;f.y+=(v-f.y)*k}
     this.last=t;
+    const target=document.elementFromPoint(f.x,f.y);
     const dot=this.dot;
     dot.hidden=false;dot.classList.remove('pressed');
     dot.style.left=f.x+'px';dot.style.top=f.y+'px';
-    const target=document.elementFromPoint(f.x,f.y);
     let hit=target?.closest('button:enabled');
     if(hit?.id==='labToggle'&&!document.body.classList.contains('labMode'))hit=null;
     if(!hit&&!dialog)hit=pick?.(f.x,f.y,target);

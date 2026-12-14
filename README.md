@@ -69,6 +69,7 @@ The hydrogenic reference uses the [radial wavefunction](https://qm.qft.org/wave-
 node tests/motion.mjs
 node tests/interaction.mjs
 node tests/controls.mjs
+node tests/response.mjs
 node tests/crossing.mjs
 node tests/matter.mjs
 New-Item -ItemType Directory -Force qa
@@ -78,8 +79,9 @@ py -3.13 -I -B knight.pyw two
 Get-Content qa/two.log -Tail 2
 ```
 
-## Local data and credits
+The response test measures frames to 90% of a wrist movement and finger bend after a new landmark sample arrives. The camera check (`py -3.13 -I -B knight.pyw camera` with the QA directory present) reports median and 95th-percentile times from frame receipt to the first render submission. Neither measurement includes sensor exposure or display latency.
 
+## Local data and credits
 
 Normal operation keeps camera frames and joint coordinates in memory. The app uses the local WebView profile under `%LOCALAPPDATA%\Project Knight` for preferences and cache. It has no cloud inference, telemetry endpoint or sign-in. Test captures in `qa/` are excluded from Git.
 

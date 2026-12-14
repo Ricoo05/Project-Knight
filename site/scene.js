@@ -80,17 +80,42 @@ export class Gauntlet{
       const image=new V((p[0].x-p[i].x)*aspect,p[0].y-p[i].y,(p[0].z-p[i].z)*aspect).divideScalar(span);
       return local.lerp(image,.24);
     });
-    if(!this.raw.length||time>this.liveTo+80){
+    const gap=time-this.sampleTime;
+    const fresh=!this.raw.length||!Number.isFinite(gap)||gap>125||gap<=0;
+    if(fresh){
       this.side=data.side==='Left'?-1:1;this.newSide=0;
       this.raw=raw;this.u=raw.map(x=>x.clone());
+      this.speed=raw.map(()=>new V());this.lead=raw.map(()=>new V());
+      this.travel=new V();this.coast=new V();
     } else {
       let next=data.side==='Left'?-1:1;
       this.newSide=next===this.side?0:this.newSide+1;
       if(this.newSide>=6){this.side=next;this.newSide=0;}
-      for(let i=0;i<raw.length;i++)this.raw[i].lerp(raw[i],clamp(.45+this.raw[i].distanceTo(raw[i])*3,.43,.94));
+      // Filter minute jitter only. Keep the previous direction for short
+      // display-only interpolation between camera samples.
+      for(let i=0;i<raw.length;i++){
+        const delta=raw[i].sub(this.raw[i]);
+        const gain=clamp(.26+delta.length()*16,.26,1);
+        this.raw[i].addScaledVector(delta,gain);
+        const v=this.speed[i],lead=this.lead[i];
+        delta.multiplyScalar(gain/gap);
+        if(!data.estimated&&gap<66&&delta.dot(v)>.7*delta.length()*v.length()){
+          lead.copy(delta).lerp(v,.25).clampLength(0,.005);
+        }else lead.set(0,0,0);
+        v.copy(delta);
+      }
     }
-    this.liveTo=data.estimated?data.expires:time+330;
+    this.sampleTime=time;
+    this.liveTo=data.estimated?data.expires:time+215;
     const mx=1-(p[0].x+p[9].x)*.5,my=(p[0].y+p[9].y)*.5;
+    if(!fresh){
+      const v=new V((mx-this.mx)/gap,(my-this.my)/gap,0);
+      if(!data.estimated&&gap<66&&v.dot(this.travel)>.75*v.length()*this.travel.length()){
+        this.coast.copy(v).lerp(this.travel,.25).clampLength(0,.0009);
+      }else this.coast.set(0,0,0);
+      this.travel.copy(v);
+    }
+    this.my=my;
     this.mx=mx;
     this.tgt.set(clamp((mx-.5)*this.cam.aspect*1.7,-.86,.86),clamp((.52-my)*2.02,-.55,.34),0);
     this.liveZoom=clamp(.70+span*.89,.775,1.008);
@@ -106,11 +131,13 @@ export class Gauntlet{
   }
   frame(t,dt,mini,charge,pair=0) {
     let live=t*1000<this.liveTo;
-    let s=1-Math.exp(-dt*37),a=1-Math.exp(-dt*23);
+    const s=1-Math.exp(-dt*96),a=1-Math.exp(-dt*88);
+    const age=live?Math.max(0,t*1000-this.sampleTime):0;
+    const ahead=Math.min(age,16)*clamp((48-age)/25,0,1);
     let targetQ, foreQ,dirs=lengths.map(()=>[]),stretch=lengths.map(()=>[1,1,1]);
     const idleX=new V(1,0,0);
     if(live){
-      this.u.forEach((v,i)=>v.lerp(this.raw[i],s));
+      this.u.forEach((v,i)=>v.lerp(this.raw[i],s).addScaledVector(this.lead[i],ahead*s));
       const p=this.u;
       let y=p[9].clone().add(p[13]).normalize(), x=p[17].clone().sub(p[5]).multiplyScalar(this.side).normalize();
       targetQ=orientation(y,x);
@@ -138,9 +165,11 @@ export class Gauntlet{
         dirs[i].push(targetQ.clone().multiply(rot));
       }
     }
-    let fade=live?s:1-Math.exp(-dt*4.7);
+    // The landmark positions already interpolate at display rate. Smoothing
+    // the derived orientations again makes each joint chase its own target.
+    let fade=live?1:1-Math.exp(-dt*4.7);
     this.palm.quaternion.slerp(targetQ,fade);
-    this.arm.quaternion.slerp(foreQ,live?a:fade);
+    this.arm.quaternion.slerp(foreQ,live?1-Math.exp(-dt*47):fade);
     this.zoom+=((pair?(mini?.432:live?.664:.786):live?this.liveZoom:1)-this.zoom)*a;
     let z=mini&&!pair?.685:this.zoom;
     this.root.scale.setScalar(z);
@@ -154,8 +183,11 @@ export class Gauntlet{
       if(pair){
         // Both hands travel continuously across the center of the studio.
         const limit=mini?.8:Math.min(1.28,this.cam.aspect*.64);
-        center.x=clamp((this.mx-.5)*limit*4.8,-limit,limit);
-        center.y=mini?-.15:this.tgt.y*.73-.14;
+        center.x=clamp((this.mx+ahead*this.coast.x-.5)*limit*4.8,-limit,limit);
+        center.y=mini?-.15:(this.tgt.y-ahead*this.coast.y*2.02)*.73-.14;
+      }else if(!mini){
+        center.x+=ahead*this.coast.x*this.cam.aspect*1.7;
+        center.y-=ahead*this.coast.y*2.02;
       }
       const box=new T.Box3().setFromPoints(this.u);
       let centerPalm=new V(0,.49,0).applyQuaternion(this.palm.quaternion);
@@ -165,7 +197,8 @@ export class Gauntlet{
       center.y=clamp(center.y,-low-(box.min.y-centerPalm.y)*z,high-(box.max.y-centerPalm.y)*z);
     }
     center.sub(new V(0,.49,0).applyQuaternion(this.palm.quaternion).multiply(this.root.scale));
-    this.root.position.lerp(center,live?a:fade);
+    const move=live?clamp(.42+center.distanceTo(this.root.position)*7,.42,1):1;
+    this.root.position.lerp(center,live?1-Math.exp(-dt*102*move):fade);
     const side=live?this.side:1;
     for(let i=0;i<5;i++){
       let base=new V(...bases[i]);base.x*=side;base.applyQuaternion(this.palm.quaternion);

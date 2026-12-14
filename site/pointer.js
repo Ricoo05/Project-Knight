@@ -59,8 +59,8 @@ export class Pointer {
     const alignment=(vx*this.velocity.x+vy*this.velocity.y*.3164)/(speed*distance(this.velocity.x,this.velocity.y)+1e-12);
     this.velocity={x:vx,y:vy};
     const coast=clamp((alignment-.7)/.28)*clamp((speed-.00025)/.0007)*Math.min(15,elapsed*.27,.014/(speed+1e-9));
-    const first=elapsed<23?1:elapsed<45?.74:.53;
-    const duration=Math.min(43,elapsed*.67);
+    const first=elapsed<23?1:elapsed<45?.91:.86;
+    const duration=Math.min(18,elapsed*.48);
     const from=this.position;
     const px=(x===0||x===1)?x:from.x+(f.x-from.x)*first;
     const py=(y===0||y===1)?y:from.y+(f.y-from.y)*first;
