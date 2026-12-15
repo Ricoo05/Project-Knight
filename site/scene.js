@@ -97,7 +97,7 @@ export class Gauntlet{
         const v=this.speed[i],lead=this.lead[i];
         delta.multiplyScalar(gain/gap);
         if(!data.estimated&&gap<66&&delta.dot(v)>.7*delta.length()*v.length()){
-          lead.copy(delta).lerp(v,.25).clampLength(0,.003);
+          lead.copy(delta).lerp(v,.2).clampLength(0,Math.min(.0024,delta.length()));
         }else lead.set(0,0,0);
         v.copy(delta);
       }
@@ -111,7 +111,10 @@ export class Gauntlet{
     if(!fresh){
       const v=new V((mx-this.mx)/gap,(my-this.my)/gap,0);
       if(!data.estimated&&gap<66&&v.dot(this.travel)>.75*v.length()*this.travel.length()){
-        this.coast.copy(v).lerp(this.travel,.25).clampLength(0,.0009);
+        const speed=v.length();
+        // Don't carry the old speed through a stop or amplify detector noise.
+        const confidence=clamp((speed-.00005)/.00013,0,1);
+        this.coast.copy(v).lerp(this.travel,.15).clampLength(0,Math.min(.00095,speed)).multiplyScalar(confidence);
       }else this.coast.set(0,0,0);
       this.travel.copy(v);
     }
@@ -149,9 +152,10 @@ export class Gauntlet{
     let live=t*1000<this.liveTo;
     const a=1-Math.exp(-dt*148);
     const age=live?Math.max(0,t*1000-this.sampleTime):0;
-    // Measure from camera receipt, including inference. Stop at one camera
-    // interval instead of reversing between samples when a frame is late.
-    const ahead=Math.min(age,32);
+    // The second refresh between 30 Hz samples can be 40–50 ms after
+    // capture. Project to presentation time instead of freezing at 32 ms.
+    // Only coherent motion gets a lead. Never feed it into gesture input.
+    const ahead=Math.min(age+Math.min(1000/60,dt*1000),66);
     let targetQ, foreQ,dirs=lengths.map(()=>[]),stretch=lengths.map(()=>[1,1,1]);
     const idleX=new V(1,0,0);
     if(live){
@@ -211,7 +215,7 @@ export class Gauntlet{
     }
     center.sub(new V(0,.49,0).applyQuaternion(this.palm.quaternion).multiply(this.root.scale));
     // Apply deliberate movement on the first draw. Dampen only micro-jitter.
-    const move=live?clamp(.48+center.distanceTo(this.root.position)*16,.48,1):fade;
+    const move=live?clamp(.52+center.distanceTo(this.root.position)*32,.52,1):fade;
     this.root.position.lerp(center,move);
     const side=live?this.side:1;
     for(let i=0;i<5;i++){

@@ -96,3 +96,30 @@ display(290,2,0);
 display(310,null,1);
 assert.equal(draws,4);
 console.log('PASS: no demo while searching, one / two / one / zero visible rigs, expired poses and single offline preview.');
+
+// A step response misses judder on sustained movement. Simulate 30 Hz input,
+// 20 ms for tracking and scheduling, and a 60 Hz display one refresh later.
+for(const pair of [0,1]){
+  const hand=rig(),dt=1000/60,speed=.00055;
+  const gain=pair?hand.cam.aspect*.64*4.8:hand.cam.aspect*1.7;
+  const errors=[],travel=[];
+  const neutral=sample(0,0).points;
+  const offset=.5-(neutral[0].x+neutral[9].x)*.5;
+  let previous;
+  for(let frame=0;frame<24;frame++){
+    const at=500+frame*dt,x=(frame-12)*dt*speed;
+    if(frame%2===0)hand.track(sample(x,0),null,at);
+    hand.frame((at+20)/1000,1/60,false,0,pair);
+    const center=new T.Vector3(0,.49,0).applyQuaternion(hand.palm.quaternion)
+      .multiplyScalar(hand.root.scale.x).add(hand.root.position).x/gain-offset;
+    if(frame>=6){
+      errors.push(Math.abs((x-center)/speed+20+dt));
+      travel.push((center-previous)/speed/dt);
+    }
+    previous=center;
+  }
+  const mean=errors.reduce((a,b)=>a+b)/errors.length;
+  console.log(pair?'Pair':'Solo','modeled tracking error (ms)',mean.toFixed(2),
+    'shortest / longest step',Math.min(...travel).toFixed(2),Math.max(...travel).toFixed(2));
+  assert(mean<5&&travel.every(d=>d>.80&&d<1.20),'Uneven motion or excess delay during a continuous sweep');
+}
