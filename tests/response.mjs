@@ -44,7 +44,7 @@ function step(pair){
 for(const pair of [0,1]){
   const result=step(pair);
   console.log(pair?'Two hands':'One hand',result);
-  assert(result.wristFrames<=2&&result.fingerFrames<=2,'Excessive model response time');
+  assert.deepEqual(result,{wristFrames:1,fingerFrames:1});
 }
 // A reversal, a pause and a lost track must all cancel the motion estimate.
 const g=rig();

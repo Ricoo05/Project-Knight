@@ -49,7 +49,7 @@ p{color:#a0b3c2;font-size:.94rem;line-height:1.47;margin:.55rem 0 1.44rem}
 .finger>span{min-width:3.6em}
 .finger output{min-width:2.1em;text-align:right;color:#91abba;font-size:.81em}
 .finger>div{flex:1;height:6px;mask-image:repeating-linear-gradient(to right,black 0 calc(5% - 2px),transparent calc(5% - 2px) 5%);background:#233642}
-.finger i{display:block;height:100%;width:0;background:var(--acc);transition:width .11s linear}
+.finger i{display:block;height:100%;transform-origin:left;transform:scaleX(0);background:var(--acc)}
 .start{position:relative;margin:1.47rem 0 0;padding:1.05rem .94rem;gap:.88rem;border:1px solid #5ceaff38;background:linear-gradient(113deg,#0e2b38aa,#0e202d99);border-radius:8px;overflow:hidden}
 .start svg{width:2.04rem;height:2.04rem;color:var(--acc)}
 .start strong{font-size:1.03rem;display:block;font-weight:500}
@@ -80,6 +80,7 @@ footer{position:absolute;bottom:0;width:100%;height:10.5vh;justify-content:space
 dialog{width:min(540px,85vw);max-height:87vh;border:1px solid #82c4e547;border-radius:14px;background:#0a1520;color:#eaf6ff;padding:30px;box-shadow:0 25px 100px #0009}
 dialog::backdrop{background:#010810a8;backdrop-filter:blur(7px)}
 #manual{overflow-y:auto}
+.airPointer{top:0;left:0;will-change:translate}
 #manual .airPointer{position:fixed}
 dialog h1{font-size:32px}dialog p{font-size:15px}
 dialog dl{display:grid;grid-template-columns:24% 76%;font-size:14px;gap:12px 0;line-height:1.42;margin:0}

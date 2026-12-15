@@ -81,32 +81,32 @@ export class Gauntlet{
       return local.lerp(image,.24);
     });
     const gap=time-this.sampleTime;
-    const fresh=!this.raw.length||!Number.isFinite(gap)||gap>125||gap<=0;
+    const side=data.side==='Left'?-1:1;
+    const fresh=!this.raw.length||side!==this.side||!Number.isFinite(gap)||gap>125||gap<=0;
     if(fresh){
-      this.side=data.side==='Left'?-1:1;this.newSide=0;
       this.raw=raw;this.u=raw.map(x=>x.clone());
       this.speed=raw.map(()=>new V());this.lead=raw.map(()=>new V());
       this.travel=new V();this.coast=new V();
     } else {
-      let next=data.side==='Left'?-1:1;
-      this.newSide=next===this.side?0:this.newSide+1;
-      if(this.newSide>=6){this.side=next;this.newSide=0;}
       // Filter minute jitter only. Keep the previous direction for short
       // display-only interpolation between camera samples.
       for(let i=0;i<raw.length;i++){
         const delta=raw[i].sub(this.raw[i]);
-        const gain=clamp(.26+delta.length()*16,.26,1);
+        const gain=clamp(.42+delta.length()*24,.42,1);
         this.raw[i].addScaledVector(delta,gain);
         const v=this.speed[i],lead=this.lead[i];
         delta.multiplyScalar(gain/gap);
         if(!data.estimated&&gap<66&&delta.dot(v)>.7*delta.length()*v.length()){
-          lead.copy(delta).lerp(v,.25).clampLength(0,.005);
+          lead.copy(delta).lerp(v,.25).clampLength(0,.003);
         }else lead.set(0,0,0);
         v.copy(delta);
       }
     }
+    // Hands.order already stabilizes the side. A second vote here used to
+    // keep the wrong thumb orientation for six more camera samples.
+    this.side=side;
     this.sampleTime=time;
-    this.liveTo=data.estimated?data.expires:time+215;
+    this.liveTo=data.estimated?data.expires:time+170;
     const mx=1-(p[0].x+p[9].x)*.5,my=(p[0].y+p[9].y)*.5;
     if(!fresh){
       const v=new V((mx-this.mx)/gap,(my-this.my)/gap,0);
@@ -131,13 +131,15 @@ export class Gauntlet{
   }
   frame(t,dt,mini,charge,pair=0) {
     let live=t*1000<this.liveTo;
-    const s=1-Math.exp(-dt*96),a=1-Math.exp(-dt*88);
+    const a=1-Math.exp(-dt*148);
     const age=live?Math.max(0,t*1000-this.sampleTime):0;
-    const ahead=Math.min(age,16)*clamp((48-age)/25,0,1);
+    // Measure from camera receipt, including inference. Stop at one camera
+    // interval instead of reversing between samples when a frame is late.
+    const ahead=Math.min(age,32);
     let targetQ, foreQ,dirs=lengths.map(()=>[]),stretch=lengths.map(()=>[1,1,1]);
     const idleX=new V(1,0,0);
     if(live){
-      this.u.forEach((v,i)=>v.lerp(this.raw[i],s).addScaledVector(this.lead[i],ahead*s));
+      this.u.forEach((v,i)=>v.copy(this.raw[i]).addScaledVector(this.lead[i],ahead));
       const p=this.u;
       let y=p[9].clone().add(p[13]).normalize(), x=p[17].clone().sub(p[5]).multiplyScalar(this.side).normalize();
       targetQ=orientation(y,x);
@@ -169,7 +171,7 @@ export class Gauntlet{
     // the derived orientations again makes each joint chase its own target.
     let fade=live?1:1-Math.exp(-dt*4.7);
     this.palm.quaternion.slerp(targetQ,fade);
-    this.arm.quaternion.slerp(foreQ,live?1-Math.exp(-dt*47):fade);
+    this.arm.quaternion.slerp(foreQ,live?a:fade);
     this.zoom+=((pair?(mini?.432:live?.664:.786):live?this.liveZoom:1)-this.zoom)*a;
     let z=mini&&!pair?.685:this.zoom;
     this.root.scale.setScalar(z);
@@ -197,8 +199,9 @@ export class Gauntlet{
       center.y=clamp(center.y,-low-(box.min.y-centerPalm.y)*z,high-(box.max.y-centerPalm.y)*z);
     }
     center.sub(new V(0,.49,0).applyQuaternion(this.palm.quaternion).multiply(this.root.scale));
-    const move=live?clamp(.42+center.distanceTo(this.root.position)*7,.42,1):1;
-    this.root.position.lerp(center,live?1-Math.exp(-dt*102*move):fade);
+    // Apply deliberate movement on the first draw. Dampen only micro-jitter.
+    const move=live?clamp(.48+center.distanceTo(this.root.position)*16,.48,1):fade;
+    this.root.position.lerp(center,move);
     const side=live?this.side:1;
     for(let i=0;i<5;i++){
       let base=new V(...bases[i]);base.x*=side;base.applyQuaternion(this.palm.quaternion);

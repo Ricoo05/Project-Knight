@@ -10,7 +10,7 @@ export class Aim{
   }
   reset(){
     this.hover?.classList?.remove('aimed');
-    this.dot.hidden=true;
+    if(!this.dot.hidden)this.dot.hidden=true;
     this.hover=this.down=this.pos=null;
     this.last=-Infinity;
     this.approach.reset();this.releasing=0;
@@ -18,7 +18,7 @@ export class Aim{
   update(h,c,t,{pick,activate,dwell=0,highlight}={}){
     const dialog=document.querySelector('dialog[open]'),container=dialog||document.body;
     if((!this.down&&t-this.last>280)||this.side!==h.side||this.dot.parentNode!==container){
-      this.reset();container.append(this.dot);this.side=h.side;
+      this.reset();if(this.dot.parentNode!==container)container.append(this.dot);this.side=h.side;
     }
     if(c.tucked){this.reset();return false}
     if(this.down){
@@ -45,13 +45,13 @@ export class Aim{
     const u=Math.max(1,Math.min(innerWidth-1,x*innerWidth)),v=Math.max(1,Math.min(innerHeight-1,y*innerHeight));
     if(!this.pos)this.pos={x:u,y:v};
     const f=this.pos,d=Math.hypot(u-f.x,v-f.y);
-    const k=d>35?1:d>10?.82:.4;
+    const k=d>8?1:.62;
     if(d>1.5){f.x+=(u-f.x)*k;f.y+=(v-f.y)*k}
     this.last=t;
     const target=document.elementFromPoint(f.x,f.y);
     const dot=this.dot;
     dot.hidden=false;dot.classList.remove('pressed');
-    dot.style.left=f.x+'px';dot.style.top=f.y+'px';
+    dot.style.translate=f.x+'px '+f.y+'px';
     let hit=target?.closest('button:enabled');
     if(hit?.id==='labToggle'&&!document.body.classList.contains('labMode'))hit=null;
     if(!hit&&!dialog)hit=pick?.(f.x,f.y,target);

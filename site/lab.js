@@ -56,7 +56,7 @@ export class Lab{
     window.addEventListener('keydown',e=>{if(this.active&&e.key==='Escape'&&!e.repeat)this.back()});
   }
   open(){
-    this.active=true;this.lock=performance.now()+520;
+    this.active=true;this.lock=performance.now()+80;
     document.body.classList.add('labMode');
     $('labToggle').textContent='Hand studio';
     this.select(this.chosen);this.table();
@@ -76,14 +76,15 @@ export class Lab{
     this.rot=old.rot;this.target=old.target;
   }
   table(){
-    this.fullView(false);this.history=[];this.detail=false;this.lost();this.lock=performance.now()+450;
+    this.fullView(false);this.history=[];this.detail=false;this.lost();this.lock=performance.now()+80;
     document.body.classList.remove('inspect');
     this.view.r.clear();
     this.hint='Point at any element  ·  Pinch and release or hold still to inspect  ·  Fist to exit';
     this.tip();
   }
   tip(text,progress=0){
-    $('labTip').textContent=text||this.hint;
+    const tip=$('labTip'),message=text||this.hint;
+    if(tip.textContent!==message)tip.textContent=message;
     $('holdBar').style.width=100*clamp(progress,0,1)+'%';
   }
   select(e){
@@ -121,7 +122,7 @@ export class Lab{
     this.index=index??(kind==='orbital'?this.subs.length-1:0);
     this.rot={x:-.12,y:.1,z:kind==='orbital'?.18:-.13};this.target=.91;this.scale=.29;
     this.model.inspect(kind==='properties'?'atom':kind,this.subs[this.index]);
-    this.lock=performance.now()+320;
+    this.lock=performance.now()+80;
     this.summary();
   }
   switchModel(){
@@ -321,7 +322,7 @@ export class Lab{
       if(progress>=1){
         this.latched=true;
         this.back();
-        this.lock=t+370;
+        this.lock=t+100;
       }
       return;
     }
@@ -355,7 +356,7 @@ export class Lab{
       if(c.two||(!ok&&c.left>.5&&!c.point)){this.solo=this.span=null}
       else if(!ok&&c.point&&c.left>.49){
         this.solo.end??=t;
-        if(t-this.solo.end>650)this.solo=this.span=null;
+        if(t-this.solo.end>110)this.solo=this.span=null;
       }
       this.tip('Change the thumb–index gap to zoom  ·  V to release zoom');
       return;
@@ -394,7 +395,7 @@ export class Lab{
   }
   frame(time,dt){
     if(!this.detail)return;
-    this.scale+=(this.target-this.scale)*(1-Math.exp(-dt*13));
+    this.scale+=(this.target-this.scale)*(this.span!=null?1:1-Math.exp(-dt*44));
     const paused=!!(this.frozen||this.aim.hover?.kind||this.aim.down);
     if(!paused&&!this.finger&&!this.drag&&this.span===null&&!this.full&&this.kind!=='orbital')this.rot.y+=dt*.16;
     this.model.frame(time/1000,this.scale,this.rot,this.kind==='molecule',paused);

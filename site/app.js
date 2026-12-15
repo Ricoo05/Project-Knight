@@ -66,9 +66,15 @@ window.chrome?.webview?.addEventListener('message',({data:m})=>{
 function resize(){ view.resize();layout(mini); }
 window.addEventListener('resize',resize);resize();
 const sk=$('skeleton'),c=sk.getContext('2d');
+let previewWidth=0,previewHeight=0;
+new ResizeObserver(([entry])=>{
+  previewWidth=Math.round(entry.contentRect.width);
+  previewHeight=Math.round(entry.contentRect.height);
+}).observe(sk);
 function preview(t){
   if(mini)return;
-  let w=sk.clientWidth,h=sk.clientHeight;
+  const w=previewWidth,h=previewHeight;
+  if(!w||!h)return;
   if(sk.width!==w*2||sk.height!==h*2){sk.width=w*2;sk.height=h*2;c.scale(2,2)}
   c.clearRect(0,0,w,h);
   c.save();c.strokeStyle='#f7b45eaa';c.setLineDash([4,4]);
@@ -115,8 +121,7 @@ function status(){
   if(compactKey.disabled===a)compactKey.disabled=!a;
   if(!mini&&!lab?.active)for(let i=0;i<5;i++){
     const val=live&&info.flex?Math.round(info.flex[i]*100):0;
-    const width=val+'%';
-    if(bars[i].style.width!==width)bars[i].style.width=width;
+    bars[i].style.transform='scaleX('+val/100+')';
     updateText(values[i],live?String(val):'—');
   }
   updateText(startLabel,motion.hold==='color'?'Next finish':'Hold a V sign');
@@ -129,14 +134,14 @@ function stop(reason){
   token++;running=false;mode=reason;lastSeen=0;live=false;points=null;arm=null;view.liveTo=0;
   motion.enable(false,performance.now());host('cameraOff');
   stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;
-  Object.values(workers).forEach(w=>{w.pending?.frame.close();w.terminate()});delete workers.hand;delete workers.arm;
+  Object.values(workers).forEach(w=>w.terminate());delete workers.hand;delete workers.arm;
   set('rate','— Hz');status();
 }
 function createWorker(role,id,cpu=false){
   const worker=new Worker('./sensor.js');workers[role]=worker;worker.busy=true;
   const fail=msg=>{
     if(token!==id)return;
-    note(role+' '+msg);worker.pending?.frame.close();worker.terminate();delete workers[role];
+    note(role+' '+msg);worker.terminate();delete workers[role];
     if(role==='hand'&&!cpu)createWorker(role,id,true);
     else if(role==='hand')stop('error');
   };
@@ -146,22 +151,26 @@ function createWorker(role,id,cpu=false){
     if(d.error||d.retry){fail(d.error||'using CPU fallback');return;}
     worker.busy=false;
     if(d.ready){worker.ready=true;note('ready '+role);return;}
-    if(worker.pending){
-      const {frame,t,w,h}=worker.pending;
-      worker.pending=null;
-      try{if(performance.now()-t<28)feed(role,t,frame,w,h)}finally{frame.close()}
-    }
     report[role]++;
     let t=performance.now();
-    if(role==='arm'){arm=d.result;armAt=t;return;}
+    if(check==='camera'&&report.hand>12){
+      if(role==='arm')measure('arm',t-d.at);
+      else {
+        measure('sensor',t-d.at);
+        if(lastResult)measure('interval',t-lastResult);
+        if(lastSample)measure('cadence',d.at-lastSample);
+        lastResult=t;lastSample=d.at;
+      }
+    }
+    if(role==='arm'){arm=d.result;armAt=d.at;return;}
     count++;
     if(check&&report.hand>9){
       report.delayTotal=(report.delayTotal??0)+t-d.at;report.avgMs=report.delayTotal/(report.hand-9);
       if(d.result?.length===2){report.dualHits=(report.dualHits||0)+1;report.dualDelay=(report.dualDelay||0)+t-d.at;report.dualMs=report.dualDelay/report.dualHits}
     }
     if(t-fpsAt>=1100){report.tracking=Math.round(count*1000/(t-fpsAt));report.capture=Math.round(capture*1000/(t-fpsAt));set('rate',report.tracking+' Hz');count=0;capture=0;fpsAt=t;}
-    const valid=!!d.result?.length&&t-d.at<190;
-    const list=valid?hands.order(d.result,t):[];
+    const valid=!!d.result?.length&&t-d.at<100;
+    const list=valid?hands.order(d.result,d.at):[];
     const blocked=valid&&hands.blocked;
     host('beat',{valid:valid&&!blocked&&!lab?.active});
     if(valid){
@@ -196,11 +205,14 @@ function createWorker(role,id,cpu=false){
         }
       }
       if(!manual.open&&!lab?.active){
-        if(check==='camera'&&report.hand>9)measureAt=d.at;
-        const visible=hands.visual(t),pose=t-armAt<405?arm:null;
+        const visible=hands.visual(d.at),pose=t-armAt<155?arm:null;
         pair=visible.length===2?1:0;
-        view.track(visible[0],pose,t);
-        if(pair)view.other.track(visible[1],pose,t);
+        view.track(visible[0],pose,d.at);
+        if(pair)view.other.track(visible[1],pose,d.at);
+        // Submit on receipt instead of holding new landmarks for the next
+        // animation callback. The callback fills only the intervening frames.
+        renderStudio(performance.now(),pair,info.energy);
+        if(check==='camera'&&report.hand>9)recordDraw(d.at);
       }
     }else{
       motion.pointer.halt();
@@ -208,7 +220,8 @@ function createWorker(role,id,cpu=false){
     }
     live=t-lastSeen<175&&lastSeen>0;
     if(!live)points=null;
-    if(t-labelAt>62||info.label!==lastLabel){status();labelAt=t;lastLabel=info.label}
+    if(live||t-labelAt>100||info.label!==lastLabel){status();labelAt=t;lastLabel=info.label}
+    if(live&&!mini&&!lab?.active)preview(t*.001);
   };
   worker.postMessage({init:role,cpu});
 }
@@ -228,32 +241,46 @@ async function start(){
       if(id!==token)return;
       capture++;
       feed('hand',t,frame,w,h);
-      if(!lab?.active&&t-lastArm>(pair?215:mini?165:130)){feed('arm',t,frame,w,h);lastArm=t}
+      if(!lab?.active&&!manual.open&&t-lastArm>(live?62:190)){feed('arm',t,frame,w,h);lastArm=t}
     });
   }catch(e){note(e);if(id===token)stop('error');}
 }
 function feed(role,t,frame,w,h){
   const worker=workers[role],id=token;
-  if(!worker?.ready)return;
-  // A result that misses a camera deadline by 1 ms should not cost a whole frame.
-  // Retain at most one fresh VideoFrame and close it on replacement or shutdown.
-  if(worker.busy){
-    if(role==='hand'&&frame.clone){
-      worker.pending?.frame.close();
-      worker.pending={frame:frame.clone(),t,w,h};
-    }
-    return;
-  }
+  if(!worker?.ready||worker.busy)return;
   worker.busy=true;
+  // Transfer a reference to the native camera buffer. Never queue a second
+  // inference behind the current one. The worker closes its frame after use.
+  if(role==='hand'&&frame.clone&&!worker.bitmap){
+    const image=frame.clone();
+    try{worker.postMessage({at:t,image,token},[image]);return}
+    catch{image.close();worker.bitmap=true}
+  }
   const opt=role==='arm'?{resizeWidth:384,resizeHeight:Math.round(384*h/w)}:{};
   createImageBitmap(frame,opt).then(image=>{
     if(id!==token||workers[role]!==worker){image.close();return;}
     worker.postMessage({at:t,image,token},[image]);
   }).catch(e=>{worker.busy=false;note(e);});
 }
-let draw=0,labelAt=0,lastLabel='',measureAt=null;
+let draw=0,labelAt=0,lastLabel='',lastStudio=0;
+function renderStudio(now,count,energy){
+  const dt=Math.min(.09,(now-lastStudio)*.001);
+  if(check==='camera'&&report.hand>12)measure('studioInterval',now-lastStudio);
+  lastStudio=now;
+  view.frame(now*.001,dt,mini,energy,count);
+}
 const submissionTimes=[];
+let lastResult=0,lastSample=0;
+const samples={};
+function measure(name,value){
+  const list=samples[name]??=[];
+  list.push(value);
+  if(list.length%20)return;
+  const sorted=list.slice().sort((a,b)=>a-b);
+  (report.timings??={})[name]=[0,.5,.95,1].map(q=>+sorted[Math.round(q*(list.length-1))].toFixed(2));
+}
 function tick(t){
+  if(check==='camera'&&report.hand>12)measure('renderInterval',t-prev);
   if(motion.armed&&!lab?.active)motion.pointer.tick(performance.now());
   const dt=prev?Math.min(.09,(t-prev)*.001):1;prev=t;
   if(!drawStart)drawStart=t;
@@ -261,25 +288,28 @@ function tick(t){
   drawn++;
   if(live&&t-lastSeen>260){aim.reset();live=false;pair=0;otherPoints=null;motion.clear(t);lab?.lost();status()}
   if(lab?.active)lab.frame(t,dt);
-  else view.frame(performance.now()*.001,dt,mini,live?info.energy:0,check==='two'?1:live?pair:(!mini&&t>=view.liveTo?-1:0));
-  // Time the first draw submission for each fresh pose, excluding camera
-  // exposure, USB transport, GPU completion and display scanout.
-  if(measureAt!==null){
-    submissionTimes.push(performance.now()-measureAt);
-    measureAt=null;
-    if(submissionTimes.length%15===0){
-      const sorted=submissionTimes.slice().sort((a,b)=>a-b);
-      report.drawSamples=sorted.length;
-      report.drawMedianMs=sorted[Math.floor(sorted.length*.5)];
-      report.drawP95Ms=sorted[Math.ceil(sorted.length*.95)-1];
-    }
+  else{
+    const now=performance.now();
+    // A sample that arrived just after the previous refresh still needs
+    // an intermediate pose this refresh. Skip only a near-duplicate draw.
+    if(!live||now-lastStudio>=8)renderStudio(now,check==='two'?1:live?pair:(!mini&&now>=view.liveTo?-1:0),live?info.energy:0);
   }
   if(t-draw>47){
-    if(!lab?.active)preview(t*.001);
+    if(!live&&!lab?.active)preview(t*.001);
     if(!lab?.full)animate(t*.001,view,mini,live,live?info.energy:0);
     draw=t;
   }
   requestAnimationFrame(tick);
+}
+function recordDraw(measureAt){
+  // Time the first draw submission for each fresh pose, excluding camera
+  // exposure, USB transport, GPU completion and display scanout.
+  submissionTimes.push(performance.now()-measureAt);
+  if(submissionTimes.length%15)return;
+  const sorted=submissionTimes.slice().sort((a,b)=>a-b);
+  report.drawSamples=sorted.length;
+  report.drawMedianMs=sorted[Math.floor(sorted.length*.5)];
+  report.drawP95Ms=sorted[Math.ceil(sorted.length*.95)-1];
 }
 status();requestAnimationFrame(tick);
 if(!check||check==='camera')start();

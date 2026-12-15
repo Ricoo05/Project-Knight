@@ -33,6 +33,11 @@ for(const missing of [0,1,2,3,4]){
   tracks.reset();
   assert.equal(tracks.visual(900).length,0);
 }
+const apart=new Hands();
+apart.order([hand(.24,'Left'),hand(.74,'Right')],100);
+apart.order([hand(.72,'Right')],133);
+assert(!apart.blocked);
+assert.deepEqual(apart.visual(133).map(h=>h.side),['Right']);
 const events=[],duet=new Duet(op=>events.push(op));
 for(let t=0;t<4000;t+=33)duet.update([hand(.3,'Right'),hand(.6,'Left')],t,false,[{open:true},{open:true}]);
 assert.deepEqual(events,[]);

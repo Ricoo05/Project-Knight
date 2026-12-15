@@ -65,7 +65,15 @@ export class Hands{
     const fresh=observe(old,a,t,side);
     fresh.mismatch=mismatch;
     tracks[i]=fresh;
-    this.blocked=tracks.length===2&&t-tracks[1-i].t<=195;
+    if(tracks.length===2){
+      const missing=tracks[1-i];
+      // Preserve a hidden hand only near a crossing. When a separated hand
+      // drops out, the remaining hand can keep pointing without a 195 ms stop.
+      const close=dist(a.points[9],missing.h.points[9])<.20||
+        dist(a.points[0],missing.h.points[0])<.18;
+      if(!close||t-missing.t>195)this.tracks=[fresh];
+      else this.blocked=true;
+    }
     return [fresh.h];
   }
   visual(t){
