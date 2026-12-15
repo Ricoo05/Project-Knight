@@ -67,3 +67,32 @@ assert(g.lead.every(v=>v.length()===0));
 update(520,.09);
 assert.equal(g.coast.length(),0);
 console.log('PASS: bounded movement between samples, reversal, pause and reacquisition.');
+
+// Verify visibility on every refresh, including before the first detection
+// and after a detector stall. Only camera-off mode may show the preview.
+const studio=rig();
+studio.other=rig();
+let clears=0,draws=0;
+studio.r={clear(){clears++}};
+studio.frame=(time,dt,mini,energy,pair)=>{
+  draws++;
+  assert.equal(!!pair,studio.other.root.visible);
+};
+function display(now,count,expected){
+  studio.studio(now,1/60,false,0,count);
+  assert.equal(Number(studio.root.visible)+Number(studio.other.root.visible),expected);
+}
+display(15,0,0);
+display(30,0,0);
+assert.equal(clears,1);
+assert.equal(draws,0);
+studio.track(sample(.08,0),null,40);
+display(50,1,1);
+studio.other.track(sample(-.08,0),null,60);
+display(70,2,2);
+display(85,1,1);
+display(95,0,0);
+display(290,2,0);
+display(310,null,1);
+assert.equal(draws,4);
+console.log('PASS: no demo while searching, one / two / one / zero visible rigs, expired poses and single offline preview.');

@@ -129,6 +129,22 @@ export class Gauntlet{
       }
     }
   }
+  studio(now,dt,mini,charge,count){
+    // Only camera-off preview may animate without an observation. In live
+    // mode a missing or expired pose clears the canvas, including both rigs.
+    const preview=count===null;
+    const first=preview||(count>0&&now<this.liveTo);
+    const second=first&&count===2&&now<this.other.liveTo;
+    this.root.visible=first;
+    this.other.root.visible=second;
+    if(!first){
+      if(!this.empty)this.r.clear();
+      this.empty=true;
+      return;
+    }
+    this.empty=false;
+    this.frame(now*.001,dt,mini,charge,second?1:0);
+  }
   frame(t,dt,mini,charge,pair=0) {
     let live=t*1000<this.liveTo;
     const a=1-Math.exp(-dt*148);
@@ -176,11 +192,6 @@ export class Gauntlet{
     let z=mini&&!pair?.685:this.zoom;
     this.root.scale.setScalar(z);
     let center=live&&!mini?this.tgt.clone():new V(mini?0:.092,mini?-.058:-.246+.037*Math.sin(t*.81),0);
-    if(pair&&!live){
-      this.root.scale.x=z*pair;
-      center.x=pair*Math.min(this.cam.aspect*.535,.91);
-      center.y=-.08+.041*Math.sin(t*.81);
-    }
     if(live){
       if(pair){
         // Both hands travel continuously across the center of the studio.

@@ -11,7 +11,7 @@ const video=$('camera'),names=['Thumb','Index','Middle','Ring','Pinky'];
 const aim=new Aim(motion.pointer);
 const workers={},manual=$('manual'),power=$('power');
 const hands=new Hands(),duet=new Duet(host);
-let lab=null,otherPoints=null,pair=0,stopSample,drawStart=0,drawn=0,capture=0;
+let lab=null,otherPoints=null,observed=0,stopSample,drawStart=0,drawn=0,capture=0;
 function reach(value){
   motion.reset();motion.pointer.setReach(value);
   localStorage.setItem('reach.v2',motion.pointer.reach);
@@ -130,7 +130,7 @@ function status(){
 }
 function stop(reason){
   aim.reset();hands.reset();
-  stopSample?.();stopSample=null;duet.reset();pair=0;otherPoints=null;lab?.lost();
+  stopSample?.();stopSample=null;duet.reset();observed=0;otherPoints=null;lab?.lost();
   token++;running=false;mode=reason;lastSeen=0;live=false;points=null;arm=null;view.liveTo=0;
   motion.enable(false,performance.now());host('cameraOff');
   stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;
@@ -169,12 +169,12 @@ function createWorker(role,id,cpu=false){
       if(d.result?.length===2){report.dualHits=(report.dualHits||0)+1;report.dualDelay=(report.dualDelay||0)+t-d.at;report.dualMs=report.dualDelay/report.dualHits}
     }
     if(t-fpsAt>=1100){report.tracking=Math.round(count*1000/(t-fpsAt));report.capture=Math.round(capture*1000/(t-fpsAt));set('rate',report.tracking+' Hz');count=0;capture=0;fpsAt=t;}
-    const valid=!!d.result?.length&&t-d.at<100;
-    const list=valid?hands.order(d.result,d.at):[];
+    const list=hands.detect(t-d.at<120?d.result:null,d.at);
+    const valid=list.length>0;
     const blocked=valid&&hands.blocked;
     host('beat',{valid:valid&&!blocked&&!lab?.active});
     if(valid){
-      report.hits++;lastSeen=t;
+      report.hits++;lastSeen=t;observed=list.length;
       const [one,two]=list;
       for(const h of list)h.pose=classify(h.world,h.points,h.aspect);
       const primary=pointerHand(list,motion.armed?motion.side:aim.side);
@@ -205,23 +205,20 @@ function createWorker(role,id,cpu=false){
         }
       }
       if(!manual.open&&!lab?.active){
-        const visible=hands.visual(d.at),pose=t-armAt<155?arm:null;
-        pair=visible.length===2?1:0;
-        view.track(visible[0],pose,d.at);
-        if(pair)view.other.track(visible[1],pose,d.at);
-        // Submit on receipt instead of holding new landmarks for the next
-        // animation callback. The callback fills only the intervening frames.
-        renderStudio(performance.now(),pair,info.energy);
-        if(check==='camera'&&report.hand>9)recordDraw(d.at);
+        const pose=t-armAt<210?arm:null;
+        view.track(one,pose,d.at);
+        if(two)view.other.track(two,pose,d.at);
+        if(check==='camera'&&report.hand>9)measureAt=d.at;
       }
     }else{
       motion.pointer.halt();
-      if(t-lastSeen>130){aim.reset();info=motion.clear(t);pair=0;otherPoints=null;duet.reset();lab?.lost()}
+      if(t-lastSeen>85){aim.reset();info=motion.clear(t);observed=0;otherPoints=null;duet.reset();lab?.lost()}
     }
-    live=t-lastSeen<175&&lastSeen>0;
+    live=observed>0;
     if(!live)points=null;
-    if(live||t-labelAt>100||info.label!==lastLabel){status();labelAt=t;lastLabel=info.label}
-    if(live&&!mini&&!lab?.active)preview(t*.001);
+    if(t-labelAt>62||info.label!==lastLabel||observed!==lastCount){
+      status();labelAt=t;lastLabel=info.label;lastCount=observed;
+    }
   };
   worker.postMessage({init:role,cpu});
 }
@@ -241,7 +238,7 @@ async function start(){
       if(id!==token)return;
       capture++;
       feed('hand',t,frame,w,h);
-      if(!lab?.active&&!manual.open&&t-lastArm>(live?62:190)){feed('arm',t,frame,w,h);lastArm=t}
+      if(live&&!lab?.active&&!manual.open&&t-lastArm>(mini?165:115)){feed('arm',t,frame,w,h);lastArm=t}
     });
   }catch(e){note(e);if(id===token)stop('error');}
 }
@@ -249,26 +246,14 @@ function feed(role,t,frame,w,h){
   const worker=workers[role],id=token;
   if(!worker?.ready||worker.busy)return;
   worker.busy=true;
-  // Transfer a reference to the native camera buffer. Never queue a second
-  // inference behind the current one. The worker closes its frame after use.
-  if(role==='hand'&&frame.clone&&!worker.bitmap){
-    const image=frame.clone();
-    try{worker.postMessage({at:t,image,token},[image]);return}
-    catch{image.close();worker.bitmap=true}
-  }
+  // Use the original bitmap conversion for both workers. Neither queues frames.
   const opt=role==='arm'?{resizeWidth:384,resizeHeight:Math.round(384*h/w)}:{};
   createImageBitmap(frame,opt).then(image=>{
     if(id!==token||workers[role]!==worker){image.close();return;}
     worker.postMessage({at:t,image,token},[image]);
   }).catch(e=>{worker.busy=false;note(e);});
 }
-let draw=0,labelAt=0,lastLabel='',lastStudio=0;
-function renderStudio(now,count,energy){
-  const dt=Math.min(.09,(now-lastStudio)*.001);
-  if(check==='camera'&&report.hand>12)measure('studioInterval',now-lastStudio);
-  lastStudio=now;
-  view.frame(now*.001,dt,mini,energy,count);
-}
+let draw=0,labelAt=0,lastLabel='',lastCount=0,measureAt=null;
 const submissionTimes=[];
 let lastResult=0,lastSample=0;
 const samples={};
@@ -286,16 +271,21 @@ function tick(t){
   if(!drawStart)drawStart=t;
   if(t-drawStart>1100){report.render=Math.round(drawn*1000/(t-drawStart));set('fps',report.render+' FPS');drawn=0;drawStart=t}
   drawn++;
-  if(live&&t-lastSeen>260){aim.reset();live=false;pair=0;otherPoints=null;motion.clear(t);lab?.lost();status()}
+  if(live&&t-lastSeen>125){aim.reset();live=false;observed=0;points=otherPoints=null;motion.clear(t);duet.reset();lab?.lost();status()}
   if(lab?.active)lab.frame(t,dt);
   else{
     const now=performance.now();
-    // A sample that arrived just after the previous refresh still needs
-    // an intermediate pose this refresh. Skip only a near-duplicate draw.
-    if(!live||now-lastStudio>=8)renderStudio(now,check==='two'?1:live?pair:(!mini&&now>=view.liveTo?-1:0),live?info.energy:0);
+    const count=mode==='off'&&check!=='two'?null:observed;
+    view.studio(now,dt,mini,live?info.energy:0,count);
+    if(measureAt!==null){recordDraw(measureAt);measureAt=null}
+    if(check==='camera'){
+      const shown=Number(view.root.visible)+Number(view.other.root.visible);
+      if(shown>observed)report.extraHands=(report.extraHands||0)+1;
+      report.visible=shown;
+    }
   }
   if(t-draw>47){
-    if(!live&&!lab?.active)preview(t*.001);
+    if(!lab?.active)preview(t*.001);
     if(!lab?.full)animate(t*.001,view,mini,live,live?info.energy:0);
     draw=t;
   }
@@ -317,7 +307,7 @@ if(check==='mini'){host('mini')}
 if(check==='typing'){host('mini');host('keys')}
 
 
-if(check==='two')(await import('./lab-check.js')).pairCheck(view);
+if(check==='two')(await import('./lab-check.js')).pairCheck(view,n=>{observed=n});
 if(['table','atom','molecule','orbital','nucleus','proton','full','gesture','compactLab'].includes(check)){
   await showLab();
   if(check==='gesture')await (await import('./lab-check.js')).exercise(lab);

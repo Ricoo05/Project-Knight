@@ -4,8 +4,8 @@ Windows hand tracking and desktop control
 START
 
 Open Project Knight from the desktop. The camera starts with the app. The Windows
-pointer remains disconnected until you hold a V sign. The moving hand shown
-while the camera is searching is a preview.
+pointer remains disconnected until you hold a V sign. The studio stays clear
+while searching. Turning the camera off shows a single preview hand.
 
 Face the camera in even light. Show one or both hands with your wrists and
 fingertips in view. The small panel shows the detected joints. Move your fingers,

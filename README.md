@@ -18,7 +18,7 @@ To create a desktop shortcut, run `.\tools\shortcut.ps1` from the checkout. If t
 
 ## Motion studio
 
-The camera starts when Knight opens. Windows input starts **off**. Show one hand to mirror it and two to animate both. With a single hand in standby, hold an index pinch to cycle the four finishes. If the elbow is outside the image, Knight estimates the forearm direction.
+The camera starts when Knight opens. Windows input starts **off**. The studio stays clear while searching. The first hand appears immediately upon detection. A new second hand needs two consecutive detections. If tracking drops, the studio clears the hands after a short grace period. Turn the camera off for a single animated preview. With a single hand in standby, hold an index pinch to cycle the four finishes. If the elbow is outside the image, Knight estimates the forearm direction.
 
 | Intent | Gesture |
 |---|---|

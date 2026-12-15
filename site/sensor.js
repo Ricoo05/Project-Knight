@@ -8,7 +8,7 @@ self.onmessage=async({data:m})=>{
       const wasm=await FilesetResolver.forVisionTasks(new URL('./lib/wasm',location).href);
       const options={baseOptions:{modelAssetPath:new URL('./lib/'+role+'.task',location).href,delegate:'CPU'},runningMode:'VIDEO'};
       if(role==='hand'){
-        const create=delegate=>HandLandmarker.createFromOptions(wasm,{...options,baseOptions:{...options.baseOptions,delegate},numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.48,minTrackingConfidence:.46});
+        const create=delegate=>HandLandmarker.createFromOptions(wasm,{...options,baseOptions:{...options.baseOptions,delegate},numHands:2,minHandDetectionConfidence:.42,minHandPresenceConfidence:.45,minTrackingConfidence:.46});
         if(!m.cpu)try{detector=await create('GPU')}catch(e){postMessage({retry:true});return}
         else detector=await create('CPU');
       }else detector=await PoseLandmarker.createFromOptions(wasm,{...options,numPoses:1,minPoseDetectionConfidence:.48,minPosePresenceConfidence:.45,minTrackingConfidence:.45,outputSegmentationMasks:false});
@@ -20,7 +20,7 @@ self.onmessage=async({data:m})=>{
       if(p){
         if(role==='hand'){
           // The camera frame is not mirrored at inference, so swap selfie labels.
-          const aspect=bmp.displayWidth?bmp.displayWidth/bmp.displayHeight:bmp.width/bmp.height;
+          const aspect=bmp.width/bmp.height;
           result=out.landmarks.map((points,i)=>({points,world:out.worldLandmarks[i],side:out.handedness[i][0].categoryName==='Left'?'Right':'Left',aspect}));
         } else {
           result=[13,14].map(i=>({e:p[i],w:p[i+2],conf:Math.min(p[i].visibility,p[i+2].visibility)}));

@@ -1,6 +1,6 @@
 import {Hands} from './duet.js';
 // WebView test. Only the camera pose stream is simulated. No native input events.
-export function pairCheck(view){
+export function pairCheck(view,setCount){
   const coords=[[0,-.5],[-.31,-.24],[-.57,-.09],[-.84,.02],[-1.07,.12],
     [-.36,.43],[-.44,.91],[-.51,1.24],[-.57,1.48],
     [-.12,.5],[-.135,1.01],[-.15,1.37],[-.17,1.64],
@@ -12,8 +12,13 @@ export function pairCheck(view){
   const hand={points,world,aspect,side:'Right'};
   const tracks=new Hands();
   const start=performance.now();
-  let last=0;
+  let last=0,step=0,expected=0;
   function move(now){
+    if(step){
+      const shown=Number(view.root.visible)+Number(view.other.root.visible);
+      if(shown!==expected)throw Error('Studio expected '+expected+' hands but displayed '+shown);
+      if(step===12)window.report.visibility='PASS';
+    }
     if(now-last>28){
       last=now;
       const x=.18*Math.cos((now-start)*.0025);
@@ -22,8 +27,14 @@ export function pairCheck(view){
         a.points[i].x-=x;b.points[i].x=1-a.points[i].x;
         b.world[i].x*=-1;
       }
-      const list=tracks.order(x<0?[b,a]:[a,b],now);
-      view.track(list[0],null,now);view.other.track(list[1],null,now);
+      const both=x<0?[b,a]:[a,b];
+      const raw=[[],[a],[a,{...a,side:'Left'}],both,[a],both,both,[a],[],[a]][step]??both;
+      const list=tracks.detect(raw,now);
+      expected=[0,1,1,1,1,1,2,1,0,1,1,2][step]??2;
+      step++;
+      setCount(list.length);
+      if(list[0])view.track(list[0],null,now);
+      if(list[1])view.other.track(list[1],null,now);
       window.report.pairFrames=(window.report.pairFrames||0)+1;
     }
     requestAnimationFrame(move);

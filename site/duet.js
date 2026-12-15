@@ -9,8 +9,7 @@ export function pointerHand(list,owner){
   if(!engaged.length&&!list.every(h=>h.pose.open))return list.find(h=>h.side===owner);
   return null;
 }
-// Associate detections by predicted palm motion and shape, even through a swap
-// of detector indices. Only visual() can return extrapolated coordinates.
+// Motion history helps assign identities. Never render a historical detection.
 const base=[0,5,9,13,17];
 const opposite=s=>s==='Left'?'Right':'Left';
 const velocity=v=>Math.max(-.003,Math.min(.003,v));
@@ -41,9 +40,42 @@ function observe(old,h,t,side){
   }
   return {h:h.side===side?h:{...h,side},side,t,vx,vy};
 }
+function duplicate(a,b){
+  const p=a.points,q=b.points;
+  const span=Math.max(.025,dist(p[0],p[9]),dist(q[0],q[9]),dist(p[5],p[17]),dist(q[5],q[17]));
+  // Two hands can cross at the wrist. Require matching knuckle axes and
+  // fingers before merging, regardless of the detector's left/right labels.
+  if(dist(p[0],q[0])>.32*span||dist(p[9],q[9])>.27*span)return false;
+  const axis=Math.hypot(p[5].x-p[17].x-q[5].x+q[17].x,p[5].y-p[17].y-q[5].y+q[17].y);
+  if(axis>.36*span)return false;
+  let matches=0;
+  for(let i=0;i<21;i++)if(dist(p[i],q[i])<.26*span)matches++;
+  return matches>=16;
+}
 export class Hands{
   tracks=[];
-  reset(){this.tracks=[];this.blocked=false}
+  reset(){this.tracks=[];this.blocked=false;this.candidate=null}
+  detect(raw,t){
+    let [a,b]=raw||[];
+    if(!b){
+      this.candidate=null;
+      return this.order(a?[a]:[],t);
+    }
+    const [u,v]=this.tracks;
+    if(u&&t-u.t<200&&score(u,b,t)<score(u,a,t))[a,b]=[b,a];
+    if(duplicate(a,b)){
+      this.candidate=null;
+      return this.order([a],t);
+    }
+    // First hand is immediate. A new second hand must persist into a
+    // second sample. A known crossing can resume without waiting again.
+    const known=v&&t-Math.min(u.t,v.t)<195;
+    const prior=this.candidate;
+    this.candidate={h:b,t};
+    if(!known&&(!prior||t-prior.t>105||dist(prior.h.points[9],b.points[9])>.18))
+      return this.order([a],t);
+    return this.order([a,b],t);
+  }
   order(hands,t){
     const tracks=this.tracks=this.tracks.filter(k=>t-k.t<340);
     this.blocked=false;
@@ -75,15 +107,6 @@ export class Hands{
       else this.blocked=true;
     }
     return [fresh.h];
-  }
-  visual(t){
-    return this.tracks.filter(k=>t-k.t<=195).map(k=>{
-      const age=t-k.t;
-      if(!age)return k.h;
-      const coast=55*(1-Math.exp(-age/55));
-      return {...k.h,estimated:true,expires:k.t+195,
-        points:k.h.points.map(p=>({...p,x:p.x+coast*k.vx,y:p.y+coast*k.vy}))};
-    });
   }
 }
 export class Duet{
