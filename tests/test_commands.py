@@ -97,6 +97,24 @@ def test_forgives_small_mistakes(said: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("heard", "command"),
+    [
+        ("Night Sudab.", Command("suit", "on")),
+        ("Night Stealth Fineschi.", Command("finish", "stealth")),
+        ("Knight, press Ctrl Shift at E.", Command("keys", "ctrl+shift+t")),
+        ("9 Search for jet engines.", Command("search", "web:jet engines")),
+        ("9th, how many fingers am I holding up?", Command("fingers")),
+        ("Knight, next table.", Command("keys", "ctrl+tab")),
+        ("Knight, next taboo", Command("keys", "ctrl+tab")),
+    ],
+)
+def test_understands_what_accents_do_to_it(heard: str, command: Command) -> None:
+    rest = called(heard)
+    assert rest is not None
+    assert parse(rest) == [command]
+
+
+@pytest.mark.parametrize(
     "said",
     ["", "...", "I think we should leave at six", "The meeting went well today", "my cat is on the table again", "yes"],
 )
@@ -128,7 +146,7 @@ def test_hears_its_name(said: str, rest: str) -> None:
 
 @pytest.mark.parametrize(
     "said",
-    ["Good night.", "See you tomorrow night", "I slept badly last night", "The dark knight", "Night mode is on", "suit up", "Nightly builds are broken", "Nice work", "Light it up", "It might stop", "Nine apples a day", "Might open tomorrow", "We talked all night"],
+    ["Good night.", "See you tomorrow night", "I slept badly last night", "The dark knight", "Night mode is on", "suit up", "Nightly builds are broken", "Nice work", "Light it up", "It might stop", "Nine apples a day", "9 of them stayed", "9 to 5", "Might open tomorrow", "We talked all night"],
 )  # fmt: skip
 def test_is_not_called(said: str) -> None:
     assert called(said) is None

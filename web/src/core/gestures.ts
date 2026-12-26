@@ -17,7 +17,10 @@ export interface HandFeatures {
   three: boolean;
   open: boolean;
   fist: boolean;
-  /** A fist with the fingertips well inside the palm. Never confused with a pinch. */
+  /**
+   * A fist and nothing else. Its thumb often touches the index finger, as in a pinch with a closed hand, but then
+   * the fingertip lies next to its own knuckle. Out of 5000 random pinches, 15 look like this.
+   */
   tucked: boolean;
   /** Stretched away from the palm. */
   thumb: boolean;
@@ -72,7 +75,7 @@ export function features(world: Vec, image: Vec, aspect: number): HandFeatures {
     three: i && m && r && !l,
     open: i && m && r && l,
     fist,
-    tucked: fist && ratio(8, 0) < 0.86,
+    tucked: fist && curl[1]! > 0.86 && curl[2]! > 0.8 && ratio(8, 5) < 0.56,
     thumb: curl[0]! < 0.42 && ratio(4, 17) > ratio(2, 17) * 1.08,
   };
 }
@@ -96,8 +99,8 @@ export type Sign =
 
 /** A name for the current pose. The network's own classifier decides only what geometry leaves open. */
 export function nameSign(f: HandFeatures, network: string, confidence: number): Sign {
-  if (f.fist) return network === 'Thumb_Up' && confidence > 0.55 ? 'Thumb up' : 'Fist';
   if (f.pinch < 0.31 && !f.tucked) return 'Pinch';
+  if (f.fist) return network === 'Thumb_Up' && confidence > 0.55 ? 'Thumb up' : 'Fist';
   if (f.v) return 'V sign';
   if (f.two) return 'Two fingers';
   if (f.three) return 'Three fingers';

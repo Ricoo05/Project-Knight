@@ -550,6 +550,8 @@ def _press(words: str) -> str | None:
     words = re.sub(r"\b(?:plus|and)\b|\+", " ", words) if len(words.split()) > 1 else words
     words = re.sub(r"\bpage (up|down)\b", r"page\1", re.sub(r"\b(?:arrow|key|bar)\b", "", words))
     words = re.sub(r"\bf (\d+)\b", r"f\1", words)
+    # A "T" after another word often arrives in two pieces.
+    words = re.sub(r"\bat e$", "t", words)
     names = [_KEYWORDS.get(w, w) for w in words.split()]
     try:
         for n in names:
@@ -574,12 +576,20 @@ KNOWN = {
     "what can you do": Command("help"), "next finish": Command("finish", "next"),
 }  # fmt: skip
 
+#: What the ear makes of short commands in some accents, collected with twelve voices.
+_HEARD = {
+    **dict.fromkeys(("sudab", "sudap", "suit ab", "suit app", "suit a", "shoot up", "suitup", "sue tup"), "suit up"),
+    **dict.fromkeys(("next table", "next taboo", "next tablet", "next tap", "next top"), "next tab"),
+    "stealth fineschi": "stealth finish",
+}
+
 
 def _one(text: str, context: Context) -> Command | None:
     """A single command. `text` keeps its capitals and punctuation, for things that get typed."""
     plain = normal(text)
     if not plain:
         return None
+    plain = _HEARD.get(plain, plain)
     raw = text.strip()
     while (
         shorter := re.sub(r"^(?i:please|can you|could you|would you|just|now|and|then|okay|ok|so)\b[ ,]*", "", raw)
@@ -617,8 +627,13 @@ _JOIN = re.compile(r"[ ,]+(?:and then|then|and)[ ,]+", re.I)
 
 def _exact(text: str) -> bool:
     plain = normal(text)
+    plain = _HEARD.get(plain, plain)
     element = _ELEMENT.match(plain)
-    return any(rule[0].match(plain) for rule in RULES) or bool(element and element["name"] in NUMBER)
+    return (
+        any(rule[0].match(plain) for rule in RULES)
+        or any(pattern.match(text) for pattern, _ in _SEARCH)
+        or bool(element and element["name"] in NUMBER)
+    )
 
 
 def parse(text: str, context: Context | None = None) -> list[Command]:
@@ -742,7 +757,7 @@ _CALLED = re.compile(
 )
 #: What the name sometimes turns into. Only counts in front of an exact command.
 _NEARLY = re.compile(
-    r"^\W*(?:light|might|mite|kite|nike|nate|nigh|nine|ninth|knife|neat|nice|bite|neight)\b[\s,.!?:;-]*", re.I
+    r"^\W*(?:light|might|mite|kite|nike|nate|nigh|nine|ninth|9th|9|knife|neat|nice|bite|neight)\b[\s,.!?:;-]*", re.I
 )
 _CALLED_LAST = re.compile(rf"[\s,]+{_NAME}\W*\Z", re.I)
 _NIGHT_PHRASE = re.compile(r"^\W*night (?:time|mode|sky|shift|before|after|and day|club|out|light|vision goggles)\b", re.I)

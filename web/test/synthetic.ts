@@ -91,6 +91,7 @@ export const POSES = (() => {
     point: make(thumbIn, straight, folded, folded, folded),
     v: make(thumbIn, [11, 4, 6, 4], [-9, 4, 6, 4], folded, folded),
     three: make(thumbIn, [9, 4, 6, 4], straight, [-7, 4, 6, 4], folded),
+    pinch: make([-13, 37, 0, 0, 42], [0, 52, 52, 23], folded, folded, folded),
     fist: make(thumbIn, [0, 88, 108, 70], [0, 88, 108, 70], [0, 88, 108, 70], [0, 88, 108, 70]),
   };
 })();

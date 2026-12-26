@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { AirCursor } from '../src/core/air-cursor.ts';
 import { type ControlHand, type DesktopAction, DesktopControl } from '../src/core/desktop.ts';
-import { features, type HandFeatures } from '../src/core/gestures.ts';
+import { features, type HandFeatures, nameSign, touching } from '../src/core/gestures.ts';
 import { HandTracker, type Side } from '../src/core/tracker.ts';
+import photos from './landmarks.json' with { type: 'json' };
 import { detect, POSES } from './synthetic.ts';
 
 const ASPECT = 16 / 9;
@@ -18,6 +19,29 @@ describe('gesture features', () => {
     expect(read('v', side).v).toBe(true);
     expect(read('three', side).three).toBe(true);
     expect(read('fist', side).fist).toBe(true);
+  });
+
+  it.each(['left', 'right'] as const)(
+    'never takes a fist for a pinch, or a pinch for a fist (%s)',
+    (side) => {
+      const pinch = read('pinch', side);
+      expect(touching(pinch)).toBe(true);
+      expect(pinch.tucked).toBe(false);
+      expect(nameSign(pinch, 'None', 0)).toBe('Pinch');
+      expect(read('fist', side).tucked).toBe(true);
+    },
+  );
+
+  it.each([
+    ['fist', 'Fist', true],
+    ['thumb_up', 'Thumb up', true],
+    ['victory', 'V sign', false],
+    ['pointing_up', 'Point', false],
+  ] as const)('names the photograph of a %s', (name, sign, tucked) => {
+    const { world, image, aspect, gesture, gscore } = photos[name];
+    const f = features(world.flat(), Float32Array.from(image.flat()), aspect);
+    expect(nameSign(f, gesture, gscore)).toBe(sign);
+    expect(f.tucked).toBe(tucked);
   });
 });
 
@@ -183,6 +207,15 @@ describe('desktop control', () => {
     q.arm();
     q.play(2200, null);
     expect(q.log).toEqual(['arm:false']);
+  });
+
+  it('never clicks while the hand closes to a fist', () => {
+    const p = player();
+    p.arm();
+    // On its way in, the index finger brushes the thumb. In the fist they stay together.
+    p.play(100, PINCH);
+    p.play(850, { ...FIST, pinch: 0.25 });
+    expect(p.log).toEqual(['arm:false']);
   });
 
   it('scrolls with two fingers', () => {

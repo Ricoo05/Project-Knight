@@ -21,6 +21,7 @@ class Server(ThreadingHTTPServer):
     ranges = True
     #: The connection breaks after so many bytes.
     stop = 0
+    busy = False
     asked: list[str]
 
 
@@ -30,6 +31,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         wish = self.headers.get("Range", "")
         self.server.asked.append(wish)
+        if self.server.busy:
+            self.send_error(503)
+            return
         first = int(wish.removeprefix("bytes=").rstrip("-") or 0) if self.server.ranges else 0
         body = BODY[first:]
         self.send_response(206 if first else 200)
@@ -104,12 +108,12 @@ def test_cancelling_keeps_what_has_arrived(server: Server, tmp_path: Path) -> No
     assert not (tmp_path / "hearing/ear.onnx").exists()
 
 
-def test_no_server_is_a_problem_with_words(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(work, "MODELS", tmp_path)
+def test_it_gives_up_with_words_when_nothing_arrives(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(work, "PAUSE", 0.0)
-    gone = Model("a.onnx", "http://127.0.0.1:9/a.onnx", 5, SUM)
+    server.busy = True
     with pytest.raises(work.Problem, match="continues from there"):
-        work.Setup(lambda *_: None)._download(gone, 0, 1)
+        work.Setup(lambda *_: None)._download(model(server), 0, 1)
+    assert len(server.asked) == work.TRIES
 
 
 def test_new_requirements_ask_for_the_setup_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
