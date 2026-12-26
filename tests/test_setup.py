@@ -141,12 +141,18 @@ def test_new_requirements_ask_for_the_setup_again(tmp_path: Path, monkeypatch: p
 
 
 def test_a_shortcut_of_somebody_else_stays(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = (tmp_path / name for name in shortcut.NAMES)
     assert shortcut.create(tmp_path)
-    mine = (tmp_path / shortcut.NAME).read_bytes()
+    old = first.read_bytes()
     assert shortcut.create(tmp_path)
+    assert not second.exists()
     monkeypatch.setattr(shortcut, "ROOT", tmp_path / "another-place")
+    assert shortcut.create(tmp_path)
+    assert first.read_bytes() == old
+    new = second.read_bytes()
+    monkeypatch.setattr(shortcut, "ROOT", tmp_path / "a-third-place")
     assert not shortcut.create(tmp_path)
-    assert (tmp_path / shortcut.NAME).read_bytes() == mine
+    assert (first.read_bytes(), second.read_bytes()) == (old, new)
 
 
 def test_the_shortcut_does_not_wait_for_the_voice(monkeypatch: pytest.MonkeyPatch) -> None:

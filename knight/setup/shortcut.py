@@ -11,7 +11,8 @@ from typing import Any
 
 from ..paths import ICON, ROOT
 
-NAME = "Project Knight.lnk"
+#: The second name is for a desktop where another copy of Knight, such as version 1, has the first.
+NAMES = ("Project Knight.lnk", "Project Knight 2.lnk")
 LINK, SHELL_LINK, FILE = (
     "00021401-0000-0000-c000-000000000046",
     "000214f9-0000-0000-c000-000000000046",
@@ -50,8 +51,11 @@ def desktop() -> Path:
 
 
 def create(folder: Path | None = None) -> bool:
-    """Returns False if a shortcut with this name already leads somewhere else. That one is left alone."""
-    file = (folder or desktop()) / NAME
+    """A shortcut that leads somewhere else is left alone. Returns False if every name is taken that way."""
+    return any(_create((folder or desktop()) / name) for name in NAMES)
+
+
+def _create(file: Path) -> bool:
     target = Path(sys.executable).with_name("pythonw.exe")
     arguments = f'-I "{ROOT / "knight.pyw"}"'
     C.windll.ole32.CoInitializeEx(None, 2)
