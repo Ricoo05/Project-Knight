@@ -3,10 +3,10 @@
 *.dll binary
 *.glb binary
 *.gz binary
-*.hdr binary
 *.ico binary
 *.jpg binary
 *.png binary
+*.webp binary
 *.task binary
 *.tflite binary
 *.ttf binary
@@ -14,6 +14,9 @@
 *.woff2 binary
 app/build/** linguist-generated
 app/index.html linguist-generated
-app/static/vision/** linguist-vendored
+app/static/wasm/** linguist-vendored
 vendor/** linguist-vendored
-web/src/ui/face-lines.ts linguist-generated
+web/src/visor/face-lines.ts linguist-generated
+web/src/visor/coast.ts linguist-generated
+web/src/lab/elements.json linguist-generated
+licenses/** linguist-documentation

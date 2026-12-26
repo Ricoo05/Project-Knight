@@ -20,10 +20,12 @@ export async function open(
     /** Pixels of the display per pixel of the page. */
     ratio?: number;
     visible?: boolean;
+    /** The time zone the page believes to be in, such as "UTC". */
+    zone?: string;
     args?: string[];
   } = {},
 ): Promise<Session> {
-  const { feed, audio, width = 1920, height = 1080, ratio = 1, visible = false, args = [] } = options;
+  const { feed, audio, width = 1920, height = 1080, ratio = 1, visible = false, zone, args = [] } = options;
   const browser = await chromium.launch({
     channel: 'chrome',
     headless: !visible,
@@ -43,6 +45,7 @@ export async function open(
     viewport: { width, height },
     deviceScaleFactor: ratio,
     permissions: ['camera', 'microphone'],
+    timezoneId: zone,
   });
   const page = await context.newPage();
   const problems: string[] = [];
