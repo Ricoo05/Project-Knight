@@ -63,7 +63,7 @@ Knight speaks with a synthetic British voice. It is not a copy of a real person'
 
 Measured on a laptop (i7-10750H, RTX 2060, 60 Hz display) with a recorded 30 fps webcam picture. Knight was allowed 4 of the 12 processor threads.
 
-- **60 pictures a second.** In 45 seconds of conversation, with speech being understood and spoken at the same time, none of 2,699 pictures came late.
+- **60 pictures a second.** In 50 seconds of conversation, with speech being understood and spoken at the same time, one of 2,999 pictures came late, by 5 ms.
 - **21 ms to find both hands** in a camera picture, 95 % of the time within 31 ms. By the time you see it, a camera picture is about 40 ms old. Knight predicts where your hands are now and draws them there.
 - **A steadier pointer.** The same synthetic movements, followed by the first version of Knight and by this one. Distance from the true position in pixels, on a screen 1,920 pixels wide:
 
@@ -89,6 +89,7 @@ Typical is the root mean square. `npm run bench` in `web/` repeats the compariso
 - Windows does not let programs like this one control its sign-in screen, its permission prompts, or programs that run as administrator. Use the real mouse there.
 - Tracking gets worse in the dark, with gloves, and when your hands cover each other. The Vision view says when the picture is too dark.
 - Without a key, Knight understands English only. Noise and strong accents lead to mistakes.
+- Another program that keeps the graphics card busy costs pictures. Next to a Blender render, Knight dropped to 47 a second.
 - Atoms are drawn to be understood, not to scale. The lab says where a model simplifies.
 
 ## Develop
