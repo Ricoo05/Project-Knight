@@ -23,6 +23,8 @@ ENVIRONMENT = ROOT / ".venv"
 REQUIREMENTS = ROOT / "requirements.txt"
 STAMP = ENVIRONMENT / "knight.txt"
 QUIET = 0x08000000
+#: A download gives up after so many attempts without a single byte, and waits longer after each.
+TRIES, PAUSE = 5, 2.0
 
 #: (which part, 0 to 1 or None if unknown, what is happening)
 Report = Callable[[str, float | None, str], None]
@@ -154,32 +156,42 @@ class Setup:
             have += m.size
 
     def _download(self, m: Model, before: int, total: int) -> None:
-        """Continues where an earlier attempt stopped."""
+        """Continues where an earlier attempt stopped. A connection may break a few times before anybody hears of it."""
         file = MODELS / m.path
         part = file.with_name(file.name + ".part")
         file.parent.mkdir(parents=True, exist_ok=True)
         digest = hashlib.sha256()
-        have = 0
-        if part.is_file() and part.stat().st_size < m.size:
+        have = tries = 0
+        if part.is_file() and part.stat().st_size <= m.size:
             with part.open("rb") as f:
                 while block := f.read(1 << 20):
                     digest.update(block)
                     have += len(block)
-        request = urllib.request.Request(m.url, headers={"User-Agent": "knight-setup", "Range": f"bytes={have}-"})
-        try:
-            with urllib.request.urlopen(request, timeout=30) as source:
-                if have and source.status != 206:
-                    digest, have = hashlib.sha256(), 0
-                with part.open("ab" if have else "wb") as f:
-                    while block := source.read(1 << 18):
-                        self._check()
-                        f.write(block)
-                        digest.update(block)
-                        have += len(block)
-                        done = before + have
-                        self.report("voice", done / total, f"{megabytes(done)} of {megabytes(total)} MB")
-        except OSError as e:
-            raise Problem(f"The download stopped ({e}). Try again, and it continues from there.") from e
+        while have < m.size:
+            request = urllib.request.Request(m.url, headers={"User-Agent": "knight-setup", "Range": f"bytes={have}-"})
+            start, trouble = have, "the connection broke"
+            try:
+                with urllib.request.urlopen(request, timeout=30) as source:
+                    if have and source.status != 206:
+                        digest, have, start = hashlib.sha256(), 0, 0
+                    with part.open("ab" if have else "wb") as f:
+                        while block := source.read(1 << 18):
+                            self._check()
+                            f.write(block)
+                            digest.update(block)
+                            have += len(block)
+                            done = before + have
+                            self.report("voice", done / total, f"{megabytes(done)} of {megabytes(total)} MB")
+            except OSError as e:
+                trouble = str(e)
+            if have < m.size:
+                # As long as something arrives, it keeps going.
+                tries = 0 if have > start else tries + 1
+                if tries == TRIES:
+                    raise Problem(f"The download stopped ({trouble}). Try again, and it continues from there.")
+                self.report("voice", (before + have) / total, "Waiting for the connection")
+                self.cancelled.wait(PAUSE * tries)
+                self._check()
         if have != m.size or digest.hexdigest() != m.sha256:
             part.unlink()
             raise Problem(f"{file.name} arrived damaged and was thrown away. Try again.")
