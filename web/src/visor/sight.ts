@@ -2,7 +2,7 @@
 // that was just made. They stay on the thing they belong to and do not bend with the visor.
 
 import type { HandView, Knight } from '../app/knight.ts';
-import { get } from '../app/store.ts';
+import { get, showing } from '../app/store.ts';
 import { CHAIN_START } from '../core/hand-model.ts';
 import { clamp, lerp } from '../core/math.ts';
 import { FLOOR, RULER } from '../render/floor.ts';
@@ -54,7 +54,8 @@ export class Sight {
 
   draw(time: number, dt: number) {
     const { app, pen } = this;
-    const { mode, compact, camera } = get();
+    const { compact, camera } = get();
+    const mode = showing();
     pen.bent = 0;
     pen.depth = 0;
     pen.drawn = 1;

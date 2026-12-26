@@ -45,6 +45,10 @@ export function App({ knight }: { knight: Knight }) {
   );
 }
 
+/** From pixels of the window to pixels of the page, which are larger in a large window. */
+export const shrink = <T extends Record<string, number>>(box: T, z: number) =>
+  Object.fromEntries(Object.entries(box).map(([k, v]) => [k, v / z])) as T;
+
 /**
  * The controls of the visor. The graphics card draws them, these are the parts that can be clicked, pointed at with
  * a hand, reached with the keyboard and read out.
@@ -64,20 +68,25 @@ function Controls() {
     return () => removeEventListener('resize', measure);
   }, []);
   const layout = useMemo(() => arrange(size[0], size[1], mode, panel), [size, mode, panel]);
+  const z = Math.max(1, layout.k);
   useEffect(() => {
     // Panels sit in the opening of the visor, wherever the bent glass leaves it.
     const { style } = document.documentElement;
     const { open, k, w, h } = layout;
     const at = { x: 0, y: 0 };
-    style.setProperty('--k', k.toFixed(3));
-    style.setProperty('--open-top', `${Math.ceil(bend(open.x0 + 60 * k, open.y0, w, h, at).y)}px`);
-    style.setProperty('--open-bottom', `${Math.ceil(h - bend(open.x0 + 60 * k, open.y1, w, h, at).y)}px`);
-    style.setProperty('--open-left', `${Math.ceil(bend(open.x0, h / 2, w, h, at).x)}px`);
-    style.setProperty('--open-right', `${Math.ceil(w - bend(open.x1, h / 2, w, h, at).x)}px`);
-  }, [layout]);
+    const put = (name: string, px: number) => style.setProperty(name, `${Math.ceil(px / z)}px`);
+    style.setProperty('--z', z.toFixed(3));
+    style.setProperty('--k', (k / z).toFixed(3));
+    put('--open-top', bend(open.x0 + 60 * k, open.y0, w, h, at).y);
+    put('--open-bottom', h - bend(open.x0 + 60 * k, open.y1, w, h, at).y);
+    put('--open-left', bend(open.x0, h / 2, w, h, at).x);
+    put('--open-right', w - bend(open.x1, h / 2, w, h, at).x);
+    // The small window has its own size.
+    return () => style.setProperty('--z', '1');
+  }, [layout, z]);
 
   const { views, tools, finishes } = buttons(layout);
-  const spot = (id: string, label: string, box: React.CSSProperties, on: () => void, state: object) => (
+  const spot = (id: string, label: string, box: Record<string, number>, on: () => void, state: object) => (
     <button
       key={id}
       type="button"
@@ -85,7 +94,7 @@ function Controls() {
       data-air
       data-hot={id}
       aria-label={label}
-      style={box}
+      style={shrink(box, z)}
       onClick={on}
       onPointerEnter={() => {
         app.visor.hot = id;
@@ -149,7 +158,7 @@ function Controls() {
         const it = tool[t.id];
         return it && spot(t.id, it[0], t.box, it[1], it[2]);
       })}
-      <Explain layout={layout} />
+      <Explain layout={layout} z={z} />
     </div>
   );
 }

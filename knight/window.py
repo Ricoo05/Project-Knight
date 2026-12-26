@@ -176,8 +176,8 @@ class Studio:
             flags += [f'--use-file-for-fake-audio-capture="{o.microphone.resolve()}"']
         if o.debug:
             flags += [f"--remote-debugging-port={o.debug}"]
-        if o.hidden:
-            # A test nobody sees should not be heard either.
+        if o.dry:
+            # Nobody asked to hear a test.
             flags += ["--mute-audio"]
         p.AdditionalBrowserArguments = " ".join(f'"{x}"' if " " in x and '"' not in x else x for x in flags)
         p.UserDataFolder = str(DATA / "webview")

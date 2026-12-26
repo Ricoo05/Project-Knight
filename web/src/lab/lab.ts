@@ -49,6 +49,8 @@ export class Lab {
   readonly model = new Model();
   /** What a held fist is about to do. */
   hold = { label: '', progress: 0 };
+  /** The window is too small for the lab. What was open stays open for later. */
+  away = false;
   private readonly stage: Stage;
   private readonly turn = new Quaternion();
   private readonly spin = new Vector3();
@@ -305,7 +307,8 @@ export class Lab {
   draw(dt: number, views: Record<Side, HandView>) {
     const { place, frozen, quiet } = useLab.getState();
     const { model, stage } = this;
-    if (!place && !model.visible) {
+    if (this.away || (!place && !model.visible)) {
+      if (this.away) model.group.visible = false;
       stage.subject = null;
       return;
     }

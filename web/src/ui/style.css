@@ -17,7 +17,11 @@
   --blue: #359fff;
   --amber: #ffb84d;
   --red: #ff5c4d;
+  /* How large the helmet is, and how much the browser enlarges its own parts to match. The rest is divided by it. */
+  --z: 1;
   --k: 1;
+  --vw: calc(1vw / var(--z));
+  --vh: calc(1vh / var(--z));
   --open-top: 160px;
   --open-bottom: 160px;
   --open-left: 40px;
@@ -81,6 +85,9 @@ canvas {
   outline-offset: 3px;
 }
 
+#root {
+  zoom: var(--z);
+}
 .world {
   position: fixed;
   inset: 0;
@@ -194,7 +201,7 @@ canvas {
   left: 50%;
   bottom: calc(78px * var(--k) + 6px);
   transform: translateX(-50%);
-  width: min(640px, 38vw);
+  width: min(640px, 38 * var(--vw));
   display: grid;
   justify-items: center;
   text-align: center;
@@ -350,6 +357,9 @@ canvas {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
+}
+.panel header :is(h2, output) {
+  white-space: nowrap;
 }
 .panel header .tool {
   margin: -8px -10px -6px 0;
@@ -714,7 +724,7 @@ select option {
 }
 .lens {
   position: relative;
-  width: min(330px, 46vh);
+  width: min(330px, 46 * var(--vh));
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -807,7 +817,7 @@ select option {
   background: rgb(2 9 19 / 0.82);
 }
 .trouble div {
-  width: min(470px, 86vw);
+  width: min(470px, 86 * var(--vw));
   display: grid;
   gap: 14px;
   justify-items: start;
@@ -912,19 +922,19 @@ select option {
   min-width: 0;
 }
 .cell small {
-  font-size: clamp(9.5px, 1.35vh, 12px);
+  font-size: clamp(9.5px, 1.35 * var(--vh), 12px);
   line-height: 1.1;
   color: var(--ink-2);
 }
 .cell strong {
-  font-size: clamp(15px, min(1.75vw, 2.8vh), 30px);
+  font-size: clamp(15px, min(1.75 * var(--vw), 2.8 * var(--vh)), 30px);
   line-height: 1;
   font-weight: 500;
   font-stretch: 120%;
   align-self: center;
 }
 .cell span {
-  font-size: clamp(9.5px, min(0.72vw, 1.32vh), 12.5px);
+  font-size: clamp(9.5px, min(0.72 * var(--vw), 1.32 * var(--vh)), 12.5px);
   line-height: 1.12;
   font-stretch: 92%;
   color: var(--ink-2);
@@ -970,14 +980,14 @@ select option {
   min-width: 0;
 }
 .card b {
-  font-size: clamp(70px, 9.4vw, 158px);
+  font-size: clamp(70px, 9.4 * var(--vw), 158px);
   line-height: 0.8;
   font-weight: 300;
   font-stretch: 120%;
   min-width: 1.3em;
 }
 .card h1 {
-  font-size: clamp(24px, 2.5vw, 42px);
+  font-size: clamp(24px, 2.5 * var(--vw), 42px);
   font-weight: 400;
   margin-bottom: 8px;
 }
@@ -1084,8 +1094,8 @@ select option {
   position: fixed;
   z-index: 3;
   top: calc(var(--open-top) + 56px);
-  width: min(300px, 25vw);
-  max-height: calc(100vh - var(--open-top) - var(--open-bottom) - 76px);
+  width: min(300px, 25 * var(--vw));
+  max-height: calc(100 * var(--vh) - var(--open-top) - var(--open-bottom) - 76px);
   overflow-y: auto;
   padding-bottom: 24px;
   scrollbar-width: none;
@@ -1102,7 +1112,7 @@ select option {
   font-size: 15px;
 }
 .facts b {
-  font-size: clamp(60px, 6.6vw, 112px);
+  font-size: clamp(60px, 6.6 * var(--vw), 112px);
   line-height: 0.95;
   font-weight: 300;
   font-stretch: 120%;
@@ -1111,7 +1121,7 @@ select option {
   white-space: nowrap;
 }
 .facts b[data-long] {
-  font-size: clamp(40px, 4.2vw, 72px);
+  font-size: clamp(40px, 4.2 * var(--vw), 72px);
   margin-bottom: 10px;
 }
 .facts h1 {

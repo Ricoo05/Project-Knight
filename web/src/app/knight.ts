@@ -16,7 +16,7 @@ import { type LiveHand, Vision } from '../vision/engine.ts';
 import { Visor } from '../visor/visor.ts';
 import type { HandsFrame } from '../workers/messages.ts';
 import { Pace } from './pace.ts';
-import { change, get, type Mode, notice, set, useKnight } from './store.ts';
+import { change, get, type Mode, notice, set, showing, useKnight } from './store.ts';
 
 const SIDES: readonly Side[] = ['left', 'right'];
 /** The armour is a little larger than the hand inside it. */
@@ -78,14 +78,14 @@ export class Knight {
     this.stage = new Stage(canvas);
     this.visor = new Visor(this);
     this.lab = new Lab(this.stage);
-    this.lab.listen(canvas, () => get().mode === 'elements' && !!useLab.getState().place);
+    this.lab.listen(canvas, () => showing() === 'elements' && !!useLab.getState().place);
     this.control = new DesktopControl((action) => this.act(action));
     this.control.pointer.setReach(get().settings.reach);
     this.views = { left: this.view('left'), right: this.view('right') };
     this.vision.onFrame = (frame) => this.see(frame);
     this.vision.onState = () => set({ camera: this.vision.state, problem: this.vision.problem });
     this.vision.onContext = (r) => {
-      if (r.type === 'light') this.stage.look?.room(r.sides, get().mode === 'suit' ? 0.75 : 0);
+      if (r.type === 'light') this.stage.look?.room(r.sides, showing() === 'suit' ? 0.75 : 0);
     };
     fromHost((m) => {
       if (m.type === 'armed') this.arm(m.on, m.why);
@@ -101,8 +101,9 @@ export class Knight {
         this.onEvent('finish', null);
       }
       if (s.settings.objects !== old.settings.objects) this.watch();
-      if (s.compact !== old.compact) this.watch();
-      if (s.mode !== old.mode) this.enter(s.mode);
+      if (s.mode !== old.mode && s.mode !== 'elements') this.lab.table();
+      if (showing(s) !== showing(old)) this.enter(showing(s));
+      else if (s.compact !== old.compact) this.watch();
       if (s.mode !== old.mode || s.panel !== old.panel) this.place();
       if (s.settings.camera !== old.settings.camera || s.settings.view !== old.settings.view)
         void this.start();
@@ -145,7 +146,7 @@ export class Knight {
       this.visor.draw(time, dt);
       this.visor.pen.render(renderer);
     };
-    this.enter(get().mode);
+    this.enter(showing());
     this.last = now();
     requestAnimationFrame(this.frame);
   }
@@ -207,13 +208,13 @@ export class Knight {
   private enter(mode: Mode) {
     this.stage.view = mode === 'elements' ? 'hologram' : mode;
     this.watch();
-    if (mode !== 'elements') this.lab.table();
     this.onEvent('mode', null);
   }
 
   /** Every view gets what it shows. The lens on the eye needs all pictures, a head-up tape does not. */
   private watch() {
-    const { mode, compact, settings } = get();
+    const { compact, settings } = get();
+    const mode = showing();
     const face = compact || mode === 'elements' ? 180 : mode === 'hologram' ? 70 : 0;
     this.vision.enable({ face, body: true, objects: settings.objects });
   }
@@ -266,7 +267,7 @@ export class Knight {
     }
 
     const list = hands.map((h) => ({ side: h.side, features: h.seen.features, image: h.seen.image }));
-    if (get().mode === 'elements' && !this.control.armed) {
+    if (showing() === 'elements' && !this.control.armed) {
       this.lab.handle(this.views, frame.time, this.point(hands, aspect, frame.time));
       this.hold = this.lab.hold;
       return;
@@ -343,7 +344,8 @@ export class Knight {
     const dt = clamp(t - this.last, 1, 100);
     this.last = t;
     const { stage, vision, views } = this;
-    const { settings, mode, camera } = get();
+    const { settings, camera, compact } = get();
+    const mode = showing();
 
     vision.prune(t);
     const newest = vision.latest;
@@ -381,6 +383,7 @@ export class Knight {
       }
     }
     stage.head = settings.parallax ? (vision.face?.head ?? null) : null;
+    this.lab.away = compact;
     this.lab.draw(dt, views);
     stage.ground = mode !== 'elements' || !!useLab.getState().place;
     this.light(dt);
@@ -436,7 +439,7 @@ export class Knight {
 
   private follow(v: HandView, live: LiveHand, at: number, dt: number) {
     const { seen } = live;
-    const { mode } = get();
+    const mode = showing();
     // The vision view shows exactly what was measured, on the frame it was measured in.
     const guess = Math.min(at, live.time + HORIZON);
     this.ahead += (guess - live.time - this.ahead) * 0.05;

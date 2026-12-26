@@ -281,7 +281,10 @@ export class Visor {
     if (on < 0.01) return;
     const { pen } = this;
     const { w, h } = l;
-    const text = Math.min(300, w * 0.25) + 26;
+    // The texts are parts of the page and grow like it.
+    const z = Math.max(1, l.k);
+    const text = Math.min(300 * z, w * 0.25) + 26 * z;
+    const soft = 100 * z;
     pen.bent = pen.depth = pen.glow = 0;
     pen.alpha = pen.drawn = 1;
     for (const [edge, x, d] of [
@@ -289,7 +292,7 @@ export class Visor {
       [w, l.open.x1 - text - 6, -1],
     ] as const) {
       pen.pane(edge, 0, x, 0, x, h, edge, h, NIGHT, 0.93 * on);
-      pen.pane(x, 0, x + d * 100, 0, x + d * 100, h, x, h, NIGHT, 0.93 * on, 1, 0, 0, 1);
+      pen.pane(x, 0, x + d * soft, 0, x + d * soft, h, x, h, NIGHT, 0.93 * on, 1, 0, 0, 1);
     }
   }
 

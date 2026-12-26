@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { type NoteId, set, useKnight } from '../app/store.ts';
 import { instruments, type Layout } from '../visor/layout.ts';
-import { useApp } from './App.tsx';
+import { shrink, useApp } from './App.tsx';
 
 const TEXT: Record<NoteId, [title: string, text: string]> = {
   processor: [
@@ -55,7 +55,7 @@ const TEXT: Record<NoteId, [title: string, text: string]> = {
   ],
 };
 
-export function Explain({ layout }: { layout: Layout }) {
+export function Explain({ layout, z }: { layout: Layout; z: number }) {
   const app = useApp();
   const mode = useKnight((s) => s.mode);
   const panel = useKnight((s) => s.panel);
@@ -98,7 +98,7 @@ export function Explain({ layout }: { layout: Layout }) {
           type="button"
           className="spot about-it"
           aria-label={`${TEXT[id][0]}: what is this?`}
-          style={box}
+          style={shrink(box, z)}
           onClick={() =>
             set({
               note: {
@@ -118,7 +118,7 @@ export function Explain({ layout }: { layout: Layout }) {
         />
       ))}
       {note && (
-        <div className="note" role="status" data-side={note.side} style={place(note, layout)}>
+        <div className="note" role="status" data-side={note.side} style={place(note, layout, z)}>
           <h2>{TEXT[note.id][0]}</h2>
           <p>{TEXT[note.id][1]}</p>
         </div>
@@ -129,10 +129,9 @@ export function Explain({ layout }: { layout: Layout }) {
 
 const WIDE = 310;
 
-function place(
-  { x, y, side }: { x: number; y: number; side: string },
-  { w, h }: Layout,
-): React.CSSProperties {
+function place(note: { x: number; y: number; side: string }, layout: Layout, z: number): React.CSSProperties {
+  const { side } = note;
+  const { x, y, w, h } = shrink({ x: note.x, y: note.y, w: layout.w, h: layout.h }, z);
   const left =
     side === 'right'
       ? x + 16

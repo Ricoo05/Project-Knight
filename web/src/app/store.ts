@@ -137,6 +137,8 @@ export const useKnight = create<Interface>()(() => ({
 }));
 
 export const get = useKnight.getState;
+/** What is on the screen. The small window has no room for the lab, so it shows the hands. */
+export const showing = (s = get()): Mode => (s.compact && s.mode === 'elements' ? 'suit' : s.mode);
 export const set = useKnight.setState;
 
 export function change(settings: Partial<Settings>) {
