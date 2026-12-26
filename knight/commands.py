@@ -741,7 +741,9 @@ _CALLED = re.compile(
     rf"^\W*(?:(?:hey|hi|hello|ok|okay|yo|so|and|uh|um|alright|right)[ ,]+)?{_NAME}(?!-)\b[\s,.!?:;-]*", re.I
 )
 #: What the name sometimes turns into. Only counts in front of an exact command.
-_NEARLY = re.compile(r"^\W*(?:light|might|mite|kite|nike|nate|nigh|nine|ninth|knife|neat|nice|bite|neight)\b[\s,.!?:;-]*", re.I)
+_NEARLY = re.compile(
+    r"^\W*(?:light|might|mite|kite|nike|nate|nigh|nine|ninth|knife|neat|nice|bite|neight)\b[\s,.!?:;-]*", re.I
+)
 _CALLED_LAST = re.compile(rf"[\s,]+{_NAME}\W*\Z", re.I)
 _NIGHT_PHRASE = re.compile(r"^\W*night (?:time|mode|sky|shift|before|after|and day|club|out|light|vision goggles)\b", re.I)
 

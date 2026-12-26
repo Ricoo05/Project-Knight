@@ -10,6 +10,7 @@ import base64
 import json
 import logging
 import os
+import threading
 from collections.abc import Callable
 from functools import wraps
 from typing import Any
@@ -42,6 +43,7 @@ from .dotnet import INK, NIGHT, colour
 from .guard import Guard
 from .keyboard import Keyboard
 from .keys import Hands, Recorder, Windows
+from .machine import Machine
 from .options import Options
 from .overlay import Caption, Ring
 from .paths import APP, DATA, ICON
@@ -131,6 +133,9 @@ class Studio:
         f.Resize += self._resized
         f.FormClosing += self._closing
 
+        self._closed = threading.Event()
+        threading.Thread(target=self._gauges, name="gauges", daemon=True).start()
+
         self.timer = Timer()
         self.timer.Interval = 30
         self.timer.Tick += self._tick
@@ -171,6 +176,9 @@ class Studio:
             flags += [f'--use-file-for-fake-audio-capture="{o.microphone.resolve()}"']
         if o.debug:
             flags += [f"--remote-debugging-port={o.debug}"]
+        if o.hidden:
+            # A test nobody sees should not be heard either.
+            flags += ["--mute-audio"]
         p.AdditionalBrowserArguments = " ".join(f'"{x}"' if " " in x and '"' not in x else x for x in flags)
         p.UserDataFolder = str(DATA / "webview")
         p.Language = "en"
@@ -243,6 +251,7 @@ class Studio:
     @safely
     def _closing(self, _: Any, e: Any) -> None:
         self.timer.Stop()
+        self._closed.set()
         self.guard.stop("closing")
         self.voice.close()
         for part in (self.ring, self.caption, self.keyboard):
@@ -367,6 +376,14 @@ class Studio:
         if now and now != self._power:
             self._power = now
             self.send("power", percent=now.percent, charging=now.charging)
+
+    def _gauges(self) -> None:
+        """Runs beside the window, because Windows takes a few milliseconds to answer."""
+        machine = Machine()
+        while not self._closed.wait(1):
+            if not self.compact:
+                reading = machine.read()
+                self.later(lambda r=reading: self.send("machine", **r))
 
     # Control of the mouse
 

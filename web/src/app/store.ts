@@ -51,6 +51,23 @@ export interface Caption {
   final: boolean;
 }
 
+export type NoteId =
+  | 'processor'
+  | 'memory'
+  | 'clock'
+  | 'heading'
+  | 'pitch'
+  | 'world'
+  | 'camera'
+  | 'view'
+  | 'depth'
+  | 'left'
+  | 'right'
+  | 'voice'
+  | 'lens'
+  | 'scan';
+export type NoteSide = 'above' | 'below' | 'left' | 'right';
+
 export type VoiceState =
   'absent' | 'loading' | 'off' | 'idle' | 'listening' | 'thinking' | 'speaking' | 'dictating';
 
@@ -71,6 +88,8 @@ export interface Interface {
   voice: VoiceState;
   captions: Caption[];
   notice: string;
+  /** What an instrument says about itself, and where it points. */
+  note: { id: NoteId; x: number; y: number; side: NoteSide } | null;
   /** An OpenAI key is stored in Windows. */
   key: boolean;
   power: { percent: number; charging: boolean } | null;
@@ -111,6 +130,7 @@ export const useKnight = create<Interface>()(() => ({
   voice: 'absent',
   captions: [],
   notice: '',
+  note: null,
   key: false,
   power: null,
   settings: load(),

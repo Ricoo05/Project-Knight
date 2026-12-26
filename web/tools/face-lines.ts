@@ -20,7 +20,7 @@ const once = (list: number[]) => {
   return out;
 };
 writeFileSync(
-  'src/ui/face-lines.ts',
+  'src/visor/face-lines.ts',
   `// Made by tools/face-lines.ts from the connections published with MediaPipe (Apache-2.0).\n// Pairs of landmark numbers.\n\n// biome-ignore format: data\nexport const FACE_OUTLINE = [${once(lines)}];\n\n// biome-ignore format: data\nexport const FACE_MESH = [${once(mesh)}];\n`,
 );
 console.log(lines.length / 2, mesh.length / 2);

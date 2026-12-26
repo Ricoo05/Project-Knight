@@ -7,13 +7,13 @@ import { type FromHost, fromHost, hosted, toHost } from '../host/bridge.ts';
 import { useLab } from '../lab/lab.ts';
 import { tellElement, tellPlace } from '../lab/tell.ts';
 import type { FinishName } from '../render/finishes.ts';
+import { BARS } from '../visor/visor.ts';
 import microphone from '../workers/microphone.worklet.ts?worker&url';
 import type { Knight } from './knight.ts';
 import type { Sound } from './sound.ts';
 import { caption, change, get, type Mode, notice, set, useKnight, type VoiceState } from './store.ts';
 
 const RATE = 16000;
-const BARS = 40;
 
 function toBase64(bytes: Uint8Array) {
   let s = '';
@@ -40,7 +40,6 @@ export class VoiceLink {
   private readonly playing = new Set<AudioBufferSourceNode>();
   private free = 0;
   private readonly bins = new Uint8Array(256);
-  private readonly bars = new Float32Array(BARS);
 
   constructor(knight: Knight, sound: Sound) {
     this.knight = knight;
@@ -147,33 +146,21 @@ export class VoiceLink {
     this.sound.duck(false);
   }
 
-  /** The voice as a row of bars: how loud each part of the sound is, low notes in the middle. */
+  /** How loud each part of the voice is, low notes first. The visor draws it. */
   private draw() {
-    const canvas = this.knight.wave;
-    const g = canvas?.getContext('2d');
-    if (!canvas || !g) return;
+    const { sound } = this.knight.visor;
     const { voice } = get();
     const source = voice === 'speaking' ? this.sound.analyser : this.mic?.analyser;
     if (source) source.getByteFrequencyData(this.bins);
     else this.bins.fill(0);
     const hertz = (source?.context.sampleRate ?? RATE) / 512;
-    const { width, height } = canvas;
-    g.clearRect(0, 0, width, height);
-    g.fillStyle = voice === 'speaking' ? '#7fdbff' : '#eaf4f8';
-    const step = width / (2 * BARS);
     for (let i = 0; i < BARS; i++) {
-      const from = Math.round((90 * 1.095 ** i) / hertz);
-      const to = Math.max(from + 1, Math.round((90 * 1.095 ** (i + 1)) / hertz));
+      const from = Math.round((90 * 1.16 ** i) / hertz);
+      const to = Math.max(from + 1, Math.round((90 * 1.16 ** (i + 1)) / hertz));
       let sum = 0;
       for (let k = from; k < to; k++) sum += this.bins[Math.min(k, 255)]!;
-      const v = Math.max(0, sum / (to - from) / 255 - 0.12);
-      this.bars[i] = this.bars[i]! + (v - this.bars[i]!) * 0.45;
-      const h = Math.max(2, this.bars[i]! * height * 1.05);
-      g.globalAlpha = 1 - (i / BARS) * 0.75;
-      g.fillRect(width / 2 + i * step, (height - h) / 2, step - 2, h);
-      g.fillRect(width / 2 - (i + 1) * step, (height - h) / 2, step - 2, h);
+      sound[i] = Math.min(1, Math.max(0, sum / (to - from) / 255 - 0.12) * 1.25);
     }
-    g.globalAlpha = 1;
   }
 
   // -- commands ---------------------------------------------------------------------------------------------------

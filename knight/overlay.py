@@ -5,12 +5,12 @@ from __future__ import annotations
 import time
 
 from System.Drawing import Bitmap, Color, Graphics, Pen, RectangleF, SizeF, SolidBrush, StringFormat
-from System.Drawing.Drawing2D import GraphicsPath, LineCap, SmoothingMode
+from System.Drawing.Drawing2D import LinearGradientBrush, LinearGradientMode, LineCap, SmoothingMode
 from System.Drawing.Imaging import PixelFormat
 from System.Drawing.Text import TextRenderingHint
 
 from . import native
-from .dotnet import AMBER, DIM, ICE, INK, NIGHT, RED, colour, font
+from .dotnet import AMBER, BLUE, DIM, ICE, INK, NIGHT, RED, colour, font, glass
 
 
 def _canvas(width: int, height: int) -> tuple[Bitmap, Graphics]:
@@ -29,7 +29,7 @@ def _handle(b: Bitmap, g: Graphics) -> int:
 
 
 class Ring:
-    """Closes as thumb and finger close, so that a click never comes as a surprise."""
+    """A small lens. It closes as thumb and finger close, so that a click never comes as a surprise."""
 
     STEPS = 14
 
@@ -58,15 +58,25 @@ class Ring:
         middle = self.size / 2
         r = (27 - 15 * grip) * s
         box = lambda q: RectangleF(middle - q, middle - q, 2 * q, 2 * q)  # noqa: E731
-        shade, line = Pen(colour(NIGHT, 110), 4.5 * s), Pen(colour(AMBER if down else ICE, 235), 1.8 * s)
-        g.DrawEllipse(shade, box(r))
-        g.DrawEllipse(line, box(r))
+        ink = AMBER if down else ICE
+        # Dark lines under the bright ones keep it visible on a white page.
+        g.DrawEllipse(Pen(colour(NIGHT, 120), 5 * s), box(r))
+        g.DrawEllipse(Pen(colour(NIGHT, 70), 4 * s), box(32 * s))
+        g.DrawEllipse(Pen(colour(ink, 240), 1.8 * s), box(r))
+        for i in range(4):
+            # The outer ring turns as the lens closes.
+            g.DrawArc(Pen(colour(BLUE, 235), 2.6 * s), box(32 * s), i * 90.0 + 18 + 60 * grip, 54.0)
+            g.DrawArc(
+                Pen(colour(ink, 235), 4.2 * s), box((r - 1.4 * s) if r > 14 * s else r), i * 90.0 + 80 - 60 * grip, 20.0
+            )
+        g.FillEllipse(SolidBrush(colour(NIGHT, 120)), box(3.2 * s))
+        g.FillEllipse(SolidBrush(colour(ink, 255)), box(1.9 * s))
         if down:
             g.FillEllipse(SolidBrush(colour(AMBER, 90)), box(r))
         if hold > 0.02:
-            arc = Pen(colour(RED, 245), 3.2 * s)
+            arc = Pen(colour(RED, 250), 3.6 * s)
             arc.StartCap = arc.EndCap = LineCap.Round
-            g.DrawArc(arc, box(33 * s), -90.0, 360.0 * hold)
+            g.DrawArc(arc, box(32 * s), -90.0, 360.0 * hold)
         self._pictures[state] = h = _handle(b, g)
         return h
 
@@ -133,12 +143,13 @@ class Caption:
         w = round(max(z.Width for z in sizes) + 2 * pad)
         h = round(sum(z.Height for z in sizes) + gap * (len(rows) - 1) + 1.5 * pad)
         b, g = _canvas(w, h)
-        shape, r = GraphicsPath(), 10 * s
-        for x, y, turn in ((0, 0, 180), (w - 2 * r - 1, 0, 270), (w - 2 * r - 1, h - 2 * r - 1, 0), (0, h - 2 * r - 1, 90)):
-            shape.AddArc(RectangleF(x, y, 2 * r, 2 * r), float(turn), 90.0)
-        shape.CloseFigure()
-        g.FillPath(SolidBrush(colour(NIGHT, 232)), shape)
-        g.DrawPath(Pen(colour(ICE, 60), 1.0), shape)
+        shape = glass(1.5, 1.5, w - 4, h - 4, 14 * s)
+        whole = RectangleF(0, 0, w, h)
+        g.FillPath(LinearGradientBrush(whole, colour(0x062247, 236), colour(NIGHT, 244), LinearGradientMode.Vertical), shape)
+        g.DrawPath(Pen(colour(BLUE, 220), 1.3 * s), shape)
+        bright, long = Pen(colour(ICE, 255), 2.6 * s), min(34 * s, w / 5)
+        for y in (2.0, h - 3.0):
+            g.DrawLine(bright, w / 2 - long, y, w / 2 + long, y)
         centred = StringFormat()
         centred.Alignment = centred.LineAlignment = type(centred.Alignment).Center
         y = 0.75 * pad

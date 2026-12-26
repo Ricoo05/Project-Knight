@@ -8,6 +8,7 @@ import type {
   BodySeen,
   ContextCommand,
   ContextResult,
+  FaceCommand,
   FaceSeen,
   HandsCommand,
   HandsFrame,
@@ -66,6 +67,7 @@ export class Vision {
   onState: () => void = () => undefined;
 
   private handWorker: Worker | null = null;
+  private faceWorker: Worker | null = null;
   private context: Worker | null = null;
   private ready: Promise<void> | null = null;
   private readonly forearms: Record<Side, Smoothed> = { left: forearm(), right: forearm() };
@@ -76,10 +78,15 @@ export class Vision {
   load(): Promise<void> {
     this.ready ??= new Promise((resolve, reject) => {
       const base = new URL('.', document.baseURI).href;
-      const link = new MessageChannel();
+      const face = new MessageChannel();
+      const others = new MessageChannel();
       const hands = new Worker(new URL('../workers/hands.worker.ts', import.meta.url), {
         type: 'module',
         name: 'hands',
+      });
+      const faces = new Worker(new URL('../workers/face.worker.ts', import.meta.url), {
+        type: 'module',
+        name: 'face',
       });
       const context = new Worker(new URL('../workers/context.worker.ts', import.meta.url), {
         type: 'module',
@@ -98,9 +105,15 @@ export class Vision {
           this.fail('lost', 'The camera stopped.');
       };
       context.onmessage = ({ data }: MessageEvent<ContextResult | WorkerNotice>) => this.receiveContext(data);
-      hands.postMessage({ type: 'load', base, context: link.port1 } satisfies HandsCommand, [link.port1]);
-      context.postMessage({ type: 'load', base, frames: link.port2 } satisfies ContextCommand, [link.port2]);
+      faces.onmessage = context.onmessage;
+      const readers = [face.port1, others.port1];
+      hands.postMessage({ type: 'load', base, readers } satisfies HandsCommand, readers);
+      faces.postMessage({ type: 'load', base, frames: face.port2 } satisfies FaceCommand, [face.port2]);
+      context.postMessage({ type: 'load', base, frames: others.port2 } satisfies ContextCommand, [
+        others.port2,
+      ]);
       this.handWorker = hands;
+      this.faceWorker = faces;
       this.context = context;
     });
     return this.ready;
@@ -152,8 +165,10 @@ export class Vision {
     this.set('off');
   }
 
-  enable(parts: { face: boolean; body: boolean; objects: boolean }) {
-    this.context?.postMessage({ type: 'enable', ...parts } satisfies ContextCommand);
+  /** `face` is the shortest time between two looks at it, in milliseconds. */
+  enable({ face, ...others }: { face: number; body: boolean; objects: boolean }) {
+    this.context?.postMessage({ type: 'enable', ...others } satisfies ContextCommand);
+    this.faceWorker?.postMessage({ type: 'pace', every: face } satisfies FaceCommand);
   }
 
   /** Direction from the wrist to the elbow, or null when the arm is not visible. */

@@ -17,11 +17,13 @@ export async function open(
     audio?: string;
     width?: number;
     height?: number;
+    /** Pixels of the display per pixel of the page. */
+    ratio?: number;
     visible?: boolean;
     args?: string[];
   } = {},
 ): Promise<Session> {
-  const { feed, audio, width = 1920, height = 1080, visible = false, args = [] } = options;
+  const { feed, audio, width = 1920, height = 1080, ratio = 1, visible = false, args = [] } = options;
   const browser = await chromium.launch({
     channel: 'chrome',
     headless: !visible,
@@ -39,6 +41,7 @@ export async function open(
   });
   const context = await browser.newContext({
     viewport: { width, height },
+    deviceScaleFactor: ratio,
     permissions: ['camera', 'microphone'],
   });
   const page = await context.newPage();

@@ -13,8 +13,7 @@ import { sealNetwork } from './offline.ts';
 sealNetwork();
 
 let recognizer: GestureRecognizer | null = null;
-let context: MessagePort | null = null;
-let contextWaiting = false;
+let readers: { port: MessagePort; waiting: boolean }[] = [];
 let busy = false;
 let lastStamp = 0;
 const clock = new FrameClock();
@@ -71,10 +70,11 @@ function process(frame: VideoFrame | ImageBitmap, stamp: number, tan: number) {
   const height = 'displayHeight' in frame ? frame.displayHeight : frame.height;
   const aspect = width / height;
   const beat = captureTime(stamp, arrived);
-  if (context && contextWaiting && 'clone' in frame) {
-    contextWaiting = false;
+  for (const reader of readers) {
+    if (!reader.waiting || !('clone' in frame)) continue;
+    reader.waiting = false;
     const copy = frame.clone();
-    context.postMessage({ frame: copy, time: beat.time }, [copy]);
+    reader.port.postMessage({ frame: copy, time: beat.time }, [copy]);
   }
 
   const start = now();
@@ -172,10 +172,13 @@ async function follow(readable: ReadableStream<VideoFrame>, tan: number) {
 
 self.onmessage = ({ data }: MessageEvent<HandsCommand>) => {
   if (data.type === 'load') {
-    context = data.context;
-    context.onmessage = () => {
-      contextWaiting = true;
-    };
+    readers = data.readers.map((port) => {
+      const reader = { port, waiting: false };
+      port.onmessage = () => {
+        reader.waiting = true;
+      };
+      return reader;
+    });
     load(data.base).catch((e) => post({ type: 'failed', reason: String(e?.message ?? e) }));
   } else if (data.type === 'stream') {
     follow(data.readable, data.tan).catch((e) => post({ type: 'failed', reason: String(e?.message ?? e) }));

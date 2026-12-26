@@ -39,6 +39,16 @@ export type FromHost =
   | { type: 'hush' }
   | { type: 'do'; name: string; value: string; count?: number }
   | { type: 'power'; percent: number; charging: boolean }
+  /** How busy the computer is: every core 0 to 1, memory in bytes, the graphics card, network in bytes a second. */
+  | {
+      type: 'machine';
+      cores: number[];
+      used: number;
+      total: number;
+      card: { load: number; heat: number } | null;
+      down: number;
+      up: number;
+    }
   | { type: 'key'; present: boolean };
 
 interface WebViewBridge {

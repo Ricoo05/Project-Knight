@@ -94,6 +94,7 @@ uniform vec4 uLamp[2];     // centre, radius, brightness
 uniform vec3 uLampColour;
 uniform float uFlash;
 uniform vec2 uShift;       // parallax of the backdrop
+uniform vec4 uSpot;        // the face: centre, size, strength
 in vec2 vUv;
 out vec4 result;
 
@@ -174,13 +175,24 @@ void main() {
     vec2 inside = smoothstep(vec2(0.), uVideoTexel, frame) * smoothstep(vec2(1.), 1. - uVideoTexel, frame);
     vec3 c = camera(uv) * inside.x * inside.y;
     float grey = dot(c, vec3(.2126, .7152, .0722));
-    // Suit view: darker, a little cooler, so that thin white lines read on any room.
-    vec3 suit = mix(vec3(grey), c, .72) * vec3(.93, .99, 1.06);
-    suit = suit * .62 / (1. + suit * .28);
-    vec3 plain = vec3(grey) * vec3(.42, .46, .50);
+    // Inside the helmet it is dark. Your face keeps its colour, the room sinks into blue.
+    vec2 q = p - vec2(uSpot.x * aspect, uSpot.y);
+    q.y *= .78;
+    float near = exp(-dot(q, q) / (uSpot.z * uSpot.z)) * uSpot.w;
+    for (int i = 0; i < 2; i++) {
+      if (uLamp[i].w <= 0.) continue;
+      vec2 d = p - vec2(uLamp[i].x * aspect, uLamp[i].y);
+      near = max(near, .55 * exp(-dot(d, d) * 11.));
+    }
+    vec3 lit = mix(vec3(grey), c, .86) * vec3(.97, .99, 1.03);
+    lit = lit * .78 / (1. + lit * .34);
+    vec3 night = mix(vec3(grey), c, .22) * vec3(.34, .62, 1.05);
+    night = night * .27 / (1. + night * .9);
+    vec3 suit = mix(night, lit, near);
+    vec3 plain = vec3(grey) * vec3(.33, .44, .56);
     c = mix(suit, plain, uAnalysis);
-    vec2 q = vUv - .5;
-    c *= 1. - smoothstep(.12, .95, dot(q, q) * 2.5) * .62 * (1. - uAnalysis);
+    q = vUv - .5;
+    c *= 1. - smoothstep(.16, 1., dot(q, q) * 2.4) * .6 * (1. - uAnalysis);
     for (int i = 0; i < 2; i++) {
       if (uLamp[i].w <= 0.) continue;
       vec2 d = p - vec2(uLamp[i].x * aspect, uLamp[i].y);
@@ -272,6 +284,7 @@ export class Compositor {
       uLampColour: { value: new Vector3(0.42, 0.8, 1) },
       uFlash: { value: 0 },
       uShift: { value: new Vector2() },
+      uSpot: { value: new Vector4(0.5, 0.55, 0.4, 0) },
     });
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));

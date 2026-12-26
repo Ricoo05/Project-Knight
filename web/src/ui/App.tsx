@@ -1,11 +1,14 @@
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Knight } from '../app/knight.ts';
-import { change, get, type Mode, type Progress, set, useKnight } from '../app/store.ts';
+import { change, type Progress, set, useKnight } from '../app/store.ts';
 import { hosted, toHost } from '../host/bridge.ts';
 import { useLab } from '../lab/lab.ts';
-import { FINISH_NAMES, FINISHES } from '../render/finishes.ts';
+import { FINISHES } from '../render/finishes.ts';
+import { bend } from '../visor/bend.ts';
+import { arrange, buttons, type ToolName } from '../visor/layout.ts';
+import { Explain } from './Explain.tsx';
 import { Guide } from './Guide.tsx';
-import { Book, Camera, CameraOff, Full, Gear, Helm, Keys, Mic, MicOff, Mini, Swap } from './icons.tsx';
+import { Full, Helm, Keys, Swap } from './icons.tsx';
 import { LabView } from './Lab.tsx';
 import { Pipeline } from './Pipeline.tsx';
 import { SettingsPanel } from './Settings.tsx';
@@ -24,8 +27,7 @@ export function App({ knight }: { knight: Knight }) {
         <MiniWindow />
       ) : (
         <>
-          <Top />
-          {live && mode !== 'elements' && mode !== 'vision' && !panel && <Finishes />}
+          <Controls />
           {live && mode === 'vision' && panel !== 'settings' && <Pipeline />}
           {mode === 'elements' && <LabView />}
           <Control />
@@ -43,92 +45,112 @@ export function App({ knight }: { knight: Knight }) {
   );
 }
 
-const MODES: [Mode, string][] = [
-  ['suit', 'Suit'],
-  ['hologram', 'Hologram'],
-  ['vision', 'Vision'],
-  ['elements', 'Elements'],
-];
-
-function Top() {
+/**
+ * The controls of the visor. The graphics card draws them, these are the parts that can be clicked, pointed at with
+ * a hand, reached with the keyboard and read out.
+ */
+function Controls() {
+  const app = useApp();
   const mode = useKnight((s) => s.mode);
   const panel = useKnight((s) => s.panel);
+  const finish = useKnight((s) => s.settings.finish);
+  const listening = useKnight((s) => s.settings.voice);
   const voice = useKnight((s) => s.voice);
-  const speaking = useKnight((s) => s.settings.voice);
   const camera = useKnight((s) => s.camera);
-  const app = useApp();
-  const bar = useRef<HTMLElement>(null);
-  const line = useRef<HTMLElement>(null);
+  const [size, setSize] = useState([innerWidth, innerHeight] as const);
   useEffect(() => {
-    const move = () => {
-      const on = bar.current?.children[MODES.findIndex(([id]) => id === mode)] as HTMLElement | undefined;
-      if (on && line.current)
-        line.current.style.transform = `translateX(${on.offsetLeft + 22}px) scaleX(${on.offsetWidth - 44})`;
-    };
-    move();
-    void document.fonts.ready.then(move);
-  }, [mode]);
+    const measure = () => setSize([innerWidth, innerHeight]);
+    addEventListener('resize', measure);
+    return () => removeEventListener('resize', measure);
+  }, []);
+  const layout = useMemo(() => arrange(size[0], size[1], mode, panel), [size, mode, panel]);
+  useEffect(() => {
+    // Panels sit in the opening of the visor, wherever the bent glass leaves it.
+    const { style } = document.documentElement;
+    const { open, k, w, h } = layout;
+    const at = { x: 0, y: 0 };
+    style.setProperty('--k', k.toFixed(3));
+    style.setProperty('--open-top', `${Math.ceil(bend(open.x0 + 60 * k, open.y0, w, h, at).y)}px`);
+    style.setProperty('--open-bottom', `${Math.ceil(h - bend(open.x0 + 60 * k, open.y1, w, h, at).y)}px`);
+    style.setProperty('--open-left', `${Math.ceil(bend(open.x0, h / 2, w, h, at).x)}px`);
+    style.setProperty('--open-right', `${Math.ceil(w - bend(open.x1, h / 2, w, h, at).x)}px`);
+  }, [layout]);
+
+  const { views, tools, finishes } = buttons(layout);
+  const spot = (id: string, label: string, box: React.CSSProperties, on: () => void, state: object) => (
+    <button
+      key={id}
+      type="button"
+      className="spot"
+      data-air
+      data-hot={id}
+      aria-label={label}
+      style={box}
+      onClick={on}
+      onPointerEnter={() => {
+        app.visor.hot = id;
+      }}
+      onPointerLeave={() => {
+        app.visor.hot = '';
+      }}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(':focus-visible')) app.visor.hot = id;
+      }}
+      onBlur={() => {
+        app.visor.hot = '';
+      }}
+      {...state}
+    />
+  );
+  const tool: Record<ToolName, [label: string, act: () => void, state: object] | null> = {
+    voice:
+      voice === 'absent'
+        ? null
+        : [
+            listening ? 'Stop listening' : 'Listen to me',
+            () => change({ voice: !listening }),
+            { 'aria-pressed': listening },
+          ],
+    camera: [
+      camera === 'live' ? 'Turn the camera off' : 'Turn the camera on',
+      () => void app.look(camera !== 'live'),
+      { 'aria-pressed': camera === 'live' },
+    ],
+    help: [
+      'Gestures and commands',
+      () => set({ panel: panel === 'help' ? null : 'help' }),
+      { 'aria-expanded': panel === 'help' },
+    ],
+    settings: [
+      'Settings',
+      () => set({ panel: panel === 'settings' ? null : 'settings' }),
+      { 'aria-expanded': panel === 'settings' },
+    ],
+    mini: hosted ? ['Shrink to a small window', () => toHost({ type: 'window', op: 'mini' }), {}] : null,
+  };
   return (
-    <header className="top">
-      <div className="name">
-        <Helm />
-        Knight
-        <Rates />
-      </div>
-      <nav className="modes" ref={bar} aria-label="View">
-        {MODES.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            data-air
-            aria-pressed={mode === id}
-            onClick={() => set({ mode: id, panel: null })}
-          >
-            {label}
-          </button>
-        ))}
-        <i ref={line} />
+    <div className="controls">
+      <h1>Knight</h1>
+      <nav aria-label="View">
+        {views.map((v) =>
+          spot(v.id, v.label, v.box, () => set({ mode: v.id, panel: null }), {
+            'aria-pressed': mode === v.id,
+          }),
+        )}
       </nav>
-      <div className="tools">
-        {voice !== 'absent' && (
-          <Tool
-            label={speaking ? 'Stop listening' : 'Listen to me'}
-            pressed={speaking}
-            onClick={() => change({ voice: !speaking })}
-          >
-            {speaking ? <Mic /> : <MicOff />}
-          </Tool>
+      <fieldset aria-label="Finish of the armour">
+        {finishes.map((f) =>
+          spot(`finish ${f.id}`, FINISHES[f.id].label, f.box, () => change({ finish: f.id, worn: true }), {
+            'aria-pressed': finish === f.id,
+          }),
         )}
-        {(camera === 'live' || camera === 'off') && (
-          <Tool
-            label={camera === 'live' ? 'Turn the camera off' : 'Turn the camera on'}
-            pressed={camera === 'live'}
-            onClick={() => void app.look(camera !== 'live')}
-          >
-            {camera === 'live' ? <Camera /> : <CameraOff />}
-          </Tool>
-        )}
-        <Tool
-          label="Gestures and commands"
-          open={panel === 'help'}
-          onClick={() => set({ panel: panel === 'help' ? null : 'help' })}
-        >
-          <Book />
-        </Tool>
-        <Tool
-          label="Settings"
-          open={panel === 'settings'}
-          onClick={() => set({ panel: panel === 'settings' ? null : 'settings' })}
-        >
-          <Gear />
-        </Tool>
-        {hosted && (
-          <Tool label="Shrink to a small window" onClick={() => toHost({ type: 'window', op: 'mini' })}>
-            <Mini />
-          </Tool>
-        )}
-      </div>
-    </header>
+      </fieldset>
+      {tools.map((t) => {
+        const it = tool[t.id];
+        return it && spot(t.id, it[0], t.box, it[1], it[2]);
+      })}
+      <Explain layout={layout} />
+    </div>
   );
 }
 
@@ -157,52 +179,6 @@ export function Tool({
     >
       {children}
     </button>
-  );
-}
-
-/** Camera and picture rate, measured. */
-function Rates() {
-  const app = useApp();
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const show = () => {
-      if (!ref.current) return;
-      const camera = app.vision.meters.capture.rate(performance.timeOrigin + performance.now());
-      ref.current.textContent =
-        get().camera === 'live'
-          ? `Picture ${Math.round(app.pace.rate)} fps\nCamera  ${Math.round(camera)} fps`
-          : '';
-    };
-    const id = setInterval(show, 500);
-    return () => clearInterval(id);
-  }, [app]);
-  return <small ref={ref} />;
-}
-
-function Finishes() {
-  const finish = useKnight((s) => s.settings.finish);
-  return (
-    <fieldset className="finishes" style={{ border: 0, padding: 0 }} aria-label="Finish of the armour">
-      {FINISH_NAMES.map((name) => {
-        const f = FINISHES[name];
-        return (
-          <button
-            key={name}
-            type="button"
-            className="finish"
-            data-air
-            aria-pressed={finish === name}
-            onClick={() => change({ finish: name, worn: true })}
-          >
-            <span>
-              {f.label}
-              <small>{f.note}</small>
-            </span>
-            <i style={{ '--a': f.swatch[0], '--b': f.swatch[1] } as React.CSSProperties} />
-          </button>
-        );
-      })}
-    </fieldset>
   );
 }
 
@@ -259,17 +235,8 @@ function Speech() {
   const on = useKnight((s) => s.settings.voice);
   const mode = useKnight((s) => s.mode);
   const open = useLab((s) => !!s.place);
-  const wave = useRef<HTMLCanvasElement>(null);
-  const app = useApp();
-  useEffect(() => {
-    app.wave = wave.current;
-    return () => {
-      app.wave = null;
-    };
-  });
   const you = captions.findLast((c) => c.who === 'you');
   const knight = captions.findLast((c) => c.who === 'knight');
-  const busy = voice === 'listening' || voice === 'speaking' || voice === 'dictating' || voice === 'thinking';
   return (
     <div className="speech" aria-live="polite">
       {knight && <p key={knight.id}>{knight.text}</p>}
@@ -278,7 +245,6 @@ function Speech() {
           {you.text}
         </p>
       )}
-      {busy && <canvas ref={wave} width={440} height={60} />}
       {!knight && !you && mode === 'elements' && open && (
         <span className="hint">
           Pinch and move to turn it. Pinch with both hands and pull to stretch it. A fist goes back.
@@ -308,6 +274,7 @@ const STEPS: Record<Progress, string> = {
 };
 
 function Boot() {
+  const app = useApp();
   const boot = useKnight((s) => s.boot);
   const camera = useKnight((s) => s.camera);
   const [started, setStarted] = useState(false);
@@ -315,26 +282,46 @@ function Boot() {
     started ||
     (boot.vision === 'done' && boot.armour === 'done' && (camera === 'live' || camera === 'failed'));
   useEffect(() => {
-    if (done) setStarted(true);
-  }, [done]);
+    if (!done) return;
+    setStarted(true);
+    app.visor.open();
+  }, [done, app]);
+  const parts: [string, Progress][] = [
+    ['Vision', boot.vision],
+    ['Armour', boot.armour],
+    ['Camera', camera === 'live' ? 'done' : camera === 'failed' ? 'failed' : 'busy'],
+  ];
+  if (boot.voice !== 'waiting') parts.push(['Voice', boot.voice]);
+  const share = 360 / parts.length;
   return (
     <div className={`boot ${done ? 'done' : ''}`} aria-hidden={done}>
-      <Helm />
+      <div className="lens">
+        <svg viewBox="-110 -110 220 220" aria-hidden="true">
+          <circle className="thin" r="106" />
+          <circle className="ticks" r="99" pathLength="360" />
+          {parts.map(([name, state], i) => (
+            <g key={name} transform={`rotate(${i * share - 90 + 4})`}>
+              <circle className="track" r="84" pathLength="360" strokeDasharray={`${share - 8} 360`} />
+              <circle
+                className="fill"
+                data-state={state}
+                r="84"
+                pathLength="360"
+                strokeDasharray={`${state === 'done' ? share - 8 : state === 'busy' ? (share - 8) * 0.34 : 0} 360`}
+              />
+            </g>
+          ))}
+          <circle className="dashes" r="66" pathLength="100" />
+          <circle className="thin" r="58" />
+        </svg>
+        <Helm />
+      </div>
       <ul>
-        <li data-state={boot.vision}>
-          Vision networks <span>{STEPS[boot.vision]}</span>
-        </li>
-        <li data-state={boot.armour}>
-          Armour <span>{STEPS[boot.armour]}</span>
-        </li>
-        <li data-state={camera === 'live' ? 'done' : 'busy'}>
-          Camera <span>{camera === 'live' ? 'Ready' : 'Starting'}</span>
-        </li>
-        {boot.voice !== 'waiting' && (
-          <li data-state={boot.voice}>
-            Voice <span>{STEPS[boot.voice]}</span>
+        {parts.map(([name, state]) => (
+          <li key={name} data-state={state}>
+            {name} <span>{STEPS[state]}</span>
           </li>
-        )}
+        ))}
       </ul>
     </div>
   );

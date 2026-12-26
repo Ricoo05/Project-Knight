@@ -55,8 +55,14 @@ export class Stage {
   readonly floor = new Floor();
   /** Whether the hologram view has a floor. */
   ground = true;
-  /** Pixels at the right edge that a panel covers, and at the top that the bar needs. */
-  inset = { right: 0, top: 0 };
+  /** Pixels at the edges that the vision view leaves free for the visor and a panel. */
+  inset = { left: 0, right: 0, top: 0, bottom: 0 };
+  /** A place across the camera image that stays in the middle of a narrow window, 0 to 1. */
+  focus = 0.5;
+  /** The face, in shares of the window: centre, size, and how much the light gathers on it. */
+  readonly spot = { x: 0.5, y: 0.45, size: 0.4, strength: 0 };
+  /** Draws on top of the finished picture. */
+  overlay: ((renderer: WebGLRenderer, time: number, dt: number) => void) | null = null;
   /** Position of the viewer's head in metres, for the hologram's depth. Null keeps the view straight. */
   head: { x: number; y: number; z: number } | null = null;
 
@@ -160,7 +166,10 @@ export class Stage {
   }
 
   showFrame(frame: VideoFrame | ImageBitmap) {
-    this.compositor.video.setFrame(frame as VideoFrame);
+    const { video } = this.compositor;
+    video.setFrame(frame as VideoFrame);
+    // Copied to the graphics card right away. The frame may be closed before the next picture is drawn.
+    this.renderer.initTexture(video);
     this.hasFrame = true;
   }
 
@@ -281,7 +290,10 @@ export class Stage {
     u.uCamera!.value = this.cameraMix;
     u.uAnalysis!.value = this.analysis;
     u.uTime!.value = (time / 1000) % 600;
+    const face = this.spot;
+    (u.uSpot!.value as Vector4).set(face.x, 1 - face.y, face.size, face.strength);
     this.paint();
+    this.overlay?.(this.renderer, time, dt);
   }
 
   private paint() {
@@ -373,13 +385,14 @@ export class Stage {
   private fit(dt: number) {
     const { rect, wish, cover: c } = this;
     const whole = this.view === 'vision';
-    const w = this.width - (whole ? this.inset.right : 0);
-    const h = this.height - (whole ? this.inset.top : 0);
+    const { left, right, top, bottom } = this.inset;
+    const w = this.width - (whole ? left + right : 0);
+    const h = this.height - (whole ? top + bottom : 0);
     const scale = (whole ? Math.min : Math.max)(w / this.videoWidth, h / this.videoHeight);
     wish[2] = this.videoWidth * scale;
     wish[3] = this.videoHeight * scale;
-    wish[0] = (w - wish[2]) / 2;
-    wish[1] = whole ? this.inset.top : (h - wish[3]) / 2;
+    wish[0] = whole ? left + (w - wish[2]) / 2 : clamp(w / 2 - this.focus * wish[2], w - wish[2], 0);
+    wish[1] = (h - wish[3]) / 2 + (whole ? top : 0);
     const ease = this.placed ? 1 - Math.exp(-dt / 90) : 1;
     let moved = !this.placed;
     for (let i = 0; i < 4; i++) {

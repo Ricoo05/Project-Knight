@@ -173,12 +173,6 @@ function Detail() {
   const count = lab.count(place);
   return (
     <>
-      {!quiet && (
-        <>
-          <i className="shade" />
-          <i className="shade right" />
-        </>
-      )}
       <nav className="path" aria-label="Where you are">
         <button type="button" data-air onClick={() => lab.table()}>
           Table

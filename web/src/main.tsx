@@ -8,10 +8,7 @@ import { useLab } from './lab/lab.ts';
 import { App } from './ui/App.tsx';
 import './ui/style.css';
 
-const knight = new Knight(
-  document.querySelector<HTMLCanvasElement>('.world')!,
-  document.querySelector<HTMLCanvasElement>('.instruments')!,
-);
+const knight = new Knight(document.querySelector<HTMLCanvasElement>('.world')!);
 const sound = new Sound();
 new VoiceLink(knight, sound);
 
@@ -30,7 +27,7 @@ addEventListener('pointerdown', wake);
 addEventListener('keydown', wake);
 
 knight.onEvent = (event) => {
-  if (event === 'fire') knight.hud.shots++;
+  if (event === 'fire') knight.visor.sight.shots++;
   sound.play(event);
 };
 

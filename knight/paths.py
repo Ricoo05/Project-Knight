@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "app"
 MODELS = ROOT / "models"
 WEBVIEW = ROOT / "vendor" / "webview2"
-ICON = APP / "static" / "knight.ico"
+ICON = ROOT / "knight.ico"
 FONTS = ROOT / "knight" / "fonts"
 
 #: Settings, the page's storage, spoken phrases and the log. Never part of the repository.

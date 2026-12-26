@@ -1,7 +1,7 @@
-// Everything around the hands: face, arms, objects and light. It runs on the processor instead of the graphics
+// Everything around the hands and the face: arms, objects and light. It runs on the processor instead of the graphics
 // card, takes one job at a time and rests in between, so it can never cost the picture a frame.
 
-import { FaceLandmarker, ObjectDetector, PoseLandmarker } from '@mediapipe/tasks-vision';
+import { ObjectDetector, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { now } from '../core/time.ts';
 import { loadEngine } from './mediapipe.ts';
 import type { ContextCommand, ContextResult, WorkerNotice } from './messages.ts';
@@ -9,16 +9,15 @@ import { sealNetwork } from './offline.ts';
 
 sealNetwork();
 
-type Job = 'face' | 'body' | 'objects' | 'light';
+type Job = 'body' | 'objects' | 'light';
 
 /** Wished time between two runs of a job, in milliseconds. */
-const EVERY: Record<Job, number> = { face: 55, body: 85, objects: 900, light: 400 };
+const EVERY: Record<Job, number> = { body: 85, objects: 900, light: 400 };
 /** Share of one processor core this worker may use. */
-const DUTY = 0.6;
+const DUTY = 0.5;
 
-const wanted: Record<Job, boolean> = { face: true, body: true, objects: true, light: true };
-const last: Record<Job, number> = { face: 0, body: 0, objects: 0, light: 0 };
-let face: FaceLandmarker | null = null;
+const wanted: Record<Job, boolean> = { body: true, objects: true, light: true };
+const last: Record<Job, number> = { body: 0, objects: 0, light: 0 };
 let body: PoseLandmarker | null = null;
 let objects: ObjectDetector | null = null;
 let frames: MessagePort | null = null;
@@ -29,27 +28,6 @@ const pen = small.getContext('2d', { willReadFrequently: true, alpha: false })!;
 
 const post = (message: ContextResult | WorkerNotice, transfer: Transferable[] = []) =>
   self.postMessage(message, { transfer });
-const DEG = 180 / Math.PI;
-
-function seeFace(frame: VideoFrame, time: number) {
-  const start = now();
-  const r = face!.detectForVideo(frame, ++stamp);
-  const marks = r.faceLandmarks[0];
-  const m = r.facialTransformationMatrixes[0]?.data;
-  if (!marks || !m) return post({ type: 'face', time, ms: now() - start, points: null, head: null });
-  const points = new Float32Array(marks.length * 3);
-  marks.forEach((p, i) => {
-    points[i * 3] = 1 - p.x;
-    points[i * 3 + 1] = p.y;
-    points[i * 3 + 2] = p.z;
-  });
-  // Column-major matrix in centimetres. Mirroring flips x, and with it the yaw and roll.
-  const yaw = Math.atan2(m[8]!, m[10]!) * DEG;
-  const pitch = Math.asin(Math.max(-1, Math.min(1, -m[9]!))) * DEG;
-  const roll = Math.atan2(m[1]!, m[5]!) * DEG;
-  const head = { x: -m[12]! / 100, y: m[13]! / 100, z: m[14]! / 100, yaw: -yaw, pitch, roll: -roll };
-  post({ type: 'face', time, ms: now() - start, points, head }, [points.buffer]);
-}
 
 function seeBody(frame: VideoFrame, time: number) {
   const start = now();
@@ -123,13 +101,11 @@ function seeLight(frame: VideoFrame, time: number) {
 }
 
 const RUN: Record<Job, (frame: VideoFrame, time: number) => void> = {
-  face: seeFace,
   body: seeBody,
   objects: seeObjects,
   light: seeLight,
 };
 const loaded: Record<Job, () => boolean> = {
-  face: () => !!face,
   body: () => !!body,
   objects: () => !!objects,
   light: () => true,
@@ -165,11 +141,6 @@ async function load(base: string) {
     runningMode: 'VIDEO' as const,
   });
   frames?.postMessage('next');
-  face = await FaceLandmarker.createFromOptions(files, {
-    ...options('face_landmarker.task'),
-    numFaces: 1,
-    outputFacialTransformationMatrixes: true,
-  });
   body = await PoseLandmarker.createFromOptions(files, {
     ...options('pose_landmarker_lite.task'),
     minPoseDetectionConfidence: 0.55,
@@ -184,7 +155,6 @@ async function load(base: string) {
 
 self.onmessage = ({ data }: MessageEvent<ContextCommand>) => {
   if (data.type === 'enable') {
-    wanted.face = data.face;
     wanted.body = data.body;
     wanted.objects = data.objects;
     return;

@@ -117,7 +117,7 @@ const ROWS: Row[] = [
     name: 'Understand',
     short: 'Face, arms, objects and light',
     about:
-      'Three more networks look around the hands. Your face gives the head position for the hologram’s depth, your elbows place the forearms, and objects get a name. They share the processor and rest in between, so the hands always come first.',
+      'Three more networks look around the hands. Your face keeps the lens on your eye and gives the hologram its depth, your elbows place the forearms, and objects get a name. They run on the processor and rest in between, so the hands always come first.',
     meter: (k) => k.vision.meters.face,
     value: (k) => ms(k.vision.meters.face.quantile(0.5)),
     facts: (k) => {

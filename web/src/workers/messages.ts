@@ -77,11 +77,16 @@ export type WorkerNotice =
   { type: 'ready'; detail: string } | { type: 'failed'; reason: string } | { type: 'ended' };
 
 export type HandsCommand =
-  | { type: 'load'; base: string; context: MessagePort }
+  /** Every reader asks for the next frame when it is ready for one. */
+  | { type: 'load'; base: string; readers: MessagePort[] }
   /** Frames straight from the camera. `tan` is the tangent of half the horizontal field of view. */
   | { type: 'stream'; readable: ReadableStream<VideoFrame>; tan: number }
   | { type: 'frame'; frame: VideoFrame | ImageBitmap; stamp: number; tan: number };
 
 export type ContextCommand =
+  { type: 'load'; base: string; frames: MessagePort } | { type: 'enable'; body: boolean; objects: boolean };
+
+export type FaceCommand =
   | { type: 'load'; base: string; frames: MessagePort }
-  | { type: 'enable'; face: boolean; body: boolean; objects: boolean };
+  /** Shortest time between two looks at the face, in milliseconds. */
+  | { type: 'pace'; every: number };

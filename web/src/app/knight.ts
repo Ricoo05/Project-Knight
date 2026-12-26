@@ -12,8 +12,8 @@ import type { Part } from '../lab/model.ts';
 import { HandRig } from '../render/rig.ts';
 import { type Actor, Stage } from '../render/stage.ts';
 import { Suit, type SuitEvent } from '../render/suit.ts';
-import { Hud } from '../ui/hud.ts';
 import { type LiveHand, Vision } from '../vision/engine.ts';
+import { Visor } from '../visor/visor.ts';
 import type { HandsFrame } from '../workers/messages.ts';
 import { Pace } from './pace.ts';
 import { change, get, type Mode, notice, set, useKnight } from './store.ts';
@@ -49,7 +49,7 @@ export type KnightEvent = SuitEvent | 'finish' | 'armed' | 'released' | 'press' 
 export class Knight {
   readonly vision = new Vision();
   readonly stage: Stage;
-  readonly hud: Hud;
+  readonly visor: Visor;
   readonly pace = new Pace();
   readonly air = new AirCursor<HTMLElement | Part>();
   readonly lab: Lab;
@@ -66,7 +66,6 @@ export class Knight {
   /** After every picture. */
   onDraw: () => void = () => undefined;
   /** Elements that move with every picture, set by the interface while they exist. */
-  wave: HTMLCanvasElement | null = null;
   bar: HTMLElement | null = null;
 
   private last = now();
@@ -75,9 +74,9 @@ export class Knight {
   private stopped = false;
   private hovered: HTMLElement | Part | null = null;
 
-  constructor(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
-    this.hud = new Hud(overlay, this);
+    this.visor = new Visor(this);
     this.lab = new Lab(this.stage);
     this.lab.listen(canvas, () => get().mode === 'elements' && !!useLab.getState().place);
     this.control = new DesktopControl((action) => this.act(action));
@@ -93,7 +92,7 @@ export class Knight {
       else if (m.type === 'window') {
         set({ compact: m.compact, immersive: m.immersive });
         this.control.compact = m.compact;
-      }
+      } else if (m.type === 'machine') this.visor.machine = m;
     });
     useKnight.subscribe((s, old) => {
       if (s.settings.reach !== old.settings.reach) this.control.pointer.setReach(s.settings.reach);
@@ -101,10 +100,10 @@ export class Knight {
         this.stage.change(s.settings.finish);
         this.onEvent('finish', null);
       }
-      if (s.settings.objects !== old.settings.objects)
-        this.vision.enable({ face: true, body: true, objects: s.settings.objects });
+      if (s.settings.objects !== old.settings.objects) this.watch();
+      if (s.compact !== old.compact) this.watch();
       if (s.mode !== old.mode) this.enter(s.mode);
-      this.stage.inset = { right: s.panel === 'help' ? 0 : Math.min(420, innerWidth), top: 76 };
+      if (s.mode !== old.mode || s.panel !== old.panel) this.place();
       if (s.settings.camera !== old.settings.camera || s.settings.view !== old.settings.view)
         void this.start();
     });
@@ -135,13 +134,17 @@ export class Knight {
         'armour',
         this.stage.load(base, finish).then(async () => {
           this.lab.model.prepare();
+          await this.visor.pen.type.load();
+          await this.visor.pen.warm(this.stage.renderer);
           await this.stage.warmUp();
           this.lab.model.prepared();
         }),
       ),
-      document.fonts.load("400 12px 'B612 Mono'"),
-      document.fonts.load("500 24px 'Saira'"),
     ]);
+    this.stage.overlay = (renderer, time, dt) => {
+      this.visor.draw(time, dt);
+      this.visor.pen.render(renderer);
+    };
     this.enter(get().mode);
     this.last = now();
     requestAnimationFrame(this.frame);
@@ -203,9 +206,16 @@ export class Knight {
 
   private enter(mode: Mode) {
     this.stage.view = mode === 'elements' ? 'hologram' : mode;
-    this.vision.enable({ face: true, body: true, objects: get().settings.objects });
+    this.watch();
     if (mode !== 'elements') this.lab.table();
     this.onEvent('mode', null);
+  }
+
+  /** Every view gets what it shows. The lens on the eye needs all pictures, a head-up tape does not. */
+  private watch() {
+    const { mode, compact, settings } = get();
+    const face = compact || mode === 'elements' ? 180 : mode === 'hologram' ? 70 : 0;
+    this.vision.enable({ face, body: true, objects: settings.objects });
   }
 
   private view(side: Side): HandView {
@@ -227,7 +237,20 @@ export class Knight {
     // Above 1.5 the extra pixels cost much and show little.
     const ratio = Math.min(devicePixelRatio || 1, 1.5);
     this.stage.resize(innerWidth, innerHeight, ratio);
-    this.hud.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2));
+    this.visor.resize(innerWidth, innerHeight, ratio);
+    this.place();
+  }
+
+  /** The vision view shows the whole camera image in the opening of the visor. */
+  private place() {
+    this.visor.arrange();
+    const { open, k, w, h } = this.visor.layout;
+    this.stage.inset = {
+      left: open.x0 + (get().panel === 'help' ? 0 : 352 * k),
+      right: w - open.x1,
+      top: open.y0 + 14 * k,
+      bottom: h - open.y1 + 14 * k,
+    };
   }
 
   /** A new camera frame: decide what the hands mean. */
@@ -308,6 +331,7 @@ export class Knight {
     this.hovered = target;
     const el = target instanceof HTMLElement ? target : null;
     el?.setAttribute('data-hover', '');
+    this.visor.hot = el?.dataset.hot ?? '';
     if (el?.dataset.z) this.lab.aim(Number(el.dataset.z));
     this.lab.highlight(target && !el ? (target as Part) : null);
   }
@@ -359,9 +383,10 @@ export class Knight {
     stage.head = settings.parallax ? (vision.face?.head ?? null) : null;
     this.lab.draw(dt, views);
     stage.ground = mode !== 'elements' || !!useLab.getState().place;
-    stage.draw(t, dt, actors);
+    this.light(dt);
+    this.compose(dt);
     this.air.glide(at);
-    this.hud.draw(t, dt);
+    stage.draw(t, dt, actors);
     if (this.bar) this.bar.style.transform = `scaleX(${this.hold.progress.toFixed(3)})`;
 
     if (this.control.armed && this.control.pointer.active) {
@@ -378,6 +403,36 @@ export class Knight {
     const quality = this.pace.tick(t, camera === 'live' && document.visibilityState === 'visible');
     if (quality !== null) stage.applyQuality(quality);
   };
+
+  /** The light of the helmet stays on the face, or in the middle while there is none. */
+  private light(dt: number) {
+    const { spot } = this.stage;
+    const { face, layout } = this.visor;
+    const on = face.presence;
+    const e = 1 - Math.exp(-dt / 200);
+    const to = on > 0 ? face.spot : { x: 0.5, y: 0.45 };
+    const size = on > 0 ? clamp(((face.box.y1 - face.box.y0) / layout.h) * 0.92, 0.26, 0.8) : 0.5;
+    spot.x += (to.x - spot.x) * e * 2;
+    spot.y += (to.y - spot.y) * e * 2;
+    spot.size += (size - spot.size) * e;
+    spot.strength += ((on > 0 ? 1 : 0.55) - spot.strength) * e;
+  }
+
+  /** The small window shows a part of the camera image. It follows the hand, as if someone turned the camera. */
+  private compose(dt: number) {
+    const { stage, views } = this;
+    let to = 0.5;
+    if (get().compact) {
+      const at = SIDES.flatMap((s) => {
+        const image = views[s].live?.seen.image;
+        return image ? [(image[0]! + image[27]!) / 2] : [];
+      });
+      // With two hands it stays with the one it already shows.
+      at.sort((a, b) => Math.abs(a - stage.focus) - Math.abs(b - stage.focus));
+      to = at[0] ?? stage.focus;
+    }
+    stage.focus += (to - stage.focus) * (1 - Math.exp(-dt / 320));
+  }
 
   private follow(v: HandView, live: LiveHand, at: number, dt: number) {
     const { seen } = live;
