@@ -59,7 +59,7 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: requirements.txt
-      - run: pip install --require-hashes --only-binary=:all: -r requirements.txt
+      - run: 'pip install --require-hashes --only-binary=:all: -r requirements.txt'
       - run: pip install pytest==9.2.0 ruff==0.17.8
       - run: ruff check knight tools tests knight.pyw
       - run: ruff format --check knight tools tests knight.pyw
