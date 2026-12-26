@@ -1,0 +1,103 @@
+// A bench for the picture alone: gauntlets in known poses, without a camera.
+import { ANGLES, defaultShape } from '../src/core/hand-model.ts';
+import type { HandPose } from '../src/core/hand-solver.ts';
+import { qExp, qMul, RAD } from '../src/core/math.ts';
+import { now } from '../src/core/time.ts';
+import type { FinishName } from '../src/render/finishes.ts';
+import { HandRig } from '../src/render/rig.ts';
+import { type Actor, Stage, type View } from '../src/render/stage.ts';
+
+const q = new URLSearchParams(location.search);
+const BENDS: Record<string, number[][]> = {
+  open: [[-14, 2, 0, 4, 4], [5, 1, 4, 3], [0, 1, 4, 3], [-4, 1, 4, 3], [-9, 1, 4, 3]],
+  relaxed: [[-4, 8, 0, 14, 12], [3, 12, 16, 9], [0, 14, 18, 10], [-3, 16, 20, 11], [-7, 18, 20, 12]],
+  fist: [[6, 36, 0, 48, 45], [0, 78, 98, 62], [0, 80, 98, 62], [0, 80, 98, 62], [0, 80, 98, 62]],
+  point: [[6, 30, 0, 40, 40], [0, 4, 8, 5], [0, 80, 98, 62], [0, 80, 98, 62], [0, 80, 98, 62]],
+  pinch: [[2, 23, 0, 19, 26], [4, 53, 44, 26], [2, 20, 22, 12], [-3, 13, 18, 10], [-8, 8, 14, 8]],
+  middle: [[3, 30, 0, 24, 28], [8, 8, 12, 8], [0, 53, 46, 28], [-4, 24, 28, 16], [-9, 14, 20, 12]],
+  two: [[6, 34, 0, 44, 44], [1, 3, 6, 4], [0, 3, 6, 4], [0, 80, 98, 62], [0, 80, 98, 62]],
+  v: [[6, 34, 0, 44, 44], [13, 3, 6, 4], [-9, 3, 6, 4], [0, 80, 98, 62], [0, 80, 98, 62]],
+  three: [[4, 36, 0, 46, 48], [6, 3, 6, 4], [0, 3, 6, 4], [-6, 3, 6, 4], [0, 80, 98, 62]],
+};
+/** The user's right hand as the mirror shows it, turned a little so that the pose has depth. */
+const SIGNS: Record<string, [number, number, number]> = {
+  point: [4, 6, 152],
+  pinch: [2, 8, 134],
+  middle: [2, 8, 138],
+  two: [4, 6, 158],
+  v: [2, 6, 160],
+  three: [2, 6, 160],
+  open: [2, 4, 164],
+  fist: [2, 6, 150],
+};
+
+/** Turns in degrees: about the view axis, then up and down, then around the forearm. */
+function pose(x: number, y: number, z: number, roll: number, pitch: number, yaw: number, bend: string): HandPose {
+  const a = new Float64Array(4);
+  const b = new Float64Array(4);
+  const c = new Float64Array(4);
+  const t = new Float64Array(4);
+  const r = new Float64Array(4);
+  qExp(a, 0, 0, roll * RAD);
+  qExp(b, pitch * RAD, 0, 0);
+  qExp(c, 0, yaw * RAD, 0);
+  qMul(t, a, b);
+  qMul(r, t, c);
+  return { position: Float64Array.of(x, y, z), rotation: r, angles: Float64Array.from(BENDS[bend]!.flat().map((v) => v * RAD)).slice(0, ANGLES), error: 2 };
+}
+
+const stage = new Stage(document.querySelector('canvas')!);
+const shape = defaultShape();
+const setups: Record<string, [HandPose, 1 | -1, number[] | null][]> = {
+  backs: [
+    [pose(0.15, -0.07, -0.5, -10, -8, 12, 'relaxed'), 1, null],
+    [pose(-0.15, -0.07, -0.5, 10, -8, -12, 'relaxed'), -1, null],
+  ],
+  palms: [
+    [pose(-0.13, -0.05, -0.42, 6, 6, 172, 'open'), 1, null],
+    [pose(0.14, -0.05, -0.46, -8, 4, -168, 'open'), -1, null],
+  ],
+  mixed: [
+    [pose(0.12, -0.06, -0.4, -14, -20, 38, 'fist'), 1, null],
+    [pose(-0.13, -0.05, -0.42, 14, 4, -160, 'pinch'), -1, null],
+  ],
+  close: [[pose(0.02, -0.07, -0.27, -8, -14, 20, 'relaxed'), 1, null]],
+  sign: [],
+};
+const showSign = (name: string) => {
+  const [roll, pitch, yaw] = SIGNS[name]!;
+  setups.sign = [[pose(0.004, -0.098, -0.4, roll, pitch, -yaw, name), -1, null]];
+};
+showSign(q.get('sign') ?? 'open');
+const rigs = [new HandRig(), new HandRig()];
+let assembly = Number(q.get('assembly') ?? 1);
+const power = Number(q.get('power') ?? 0.85);
+stage.view = (q.get('view') ?? 'hologram') as View;
+const resize = () => stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 1.5));
+resize();
+addEventListener('resize', resize);
+await stage.load(new URL('/', location.href).href, (q.get('finish') ?? 'crimson') as FinishName);
+if (q.has('photo')) {
+  const b = await createImageBitmap(await (await fetch(q.get('photo')!)).blob());
+  stage.setVideo(b.width, b.height, 0.65);
+  stage.showFrame(b);
+  stage.view = 'suit';
+}
+await stage.warmUp();
+let last = now();
+let frames = 0;
+Object.assign(window, { showSign, stage, setAssembly: (v: number) => (assembly = v), frames: () => frames });
+const loop = () => {
+  const t = now();
+  const dt = t - last;
+  last = t;
+  const actors = setups[q.get('hands') ?? 'backs']!.map(([p, side, arm], i): Actor => {
+    rigs[i]!.update(p, shape, side, arm, dt);
+    return { rig: rigs[i]!, assembly, power, shot: Number(q.get('shot') ?? 99), image: null };
+  });
+  stage.draw(t, dt, actors);
+  frames++;
+  if (frames === 30) document.title = 'ready';
+  requestAnimationFrame(loop);
+};
+loop();

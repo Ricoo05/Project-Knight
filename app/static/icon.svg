@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="red" x1="0" x2="1"><stop offset=".5" stop-color="#d8161f"/><stop offset=".5" stop-color="#98101a"/></linearGradient>
+    <linearGradient id="gold" x1="0" x2="1"><stop offset=".5" stop-color="#f1c27a"/><stop offset=".5" stop-color="#c08542"/></linearGradient>
+    <clipPath id="helm"><path d="M9.5 11.5C15 2.5 49 2.5 54.5 11.5L57 35 32 63 7 35Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#helm)">
+    <path fill="url(#red)" d="M0 0h64v64H0z"/>
+    <path fill="url(#gold)" d="M0 21 32 25.5 64 21V34.5L36 38.5V64H28V38.5L0 34.5ZM28 0h8v26h-8z"/>
+    <path fill="#0b0d10" d="m9 24.8 20 2.8v7L9 31.8Zm46 0-20 2.8v7l20-2.8Z"/>
+    <path fill="#dff8ff" d="m11.5 26.7 16 2.3v3.7l-16-2.3Zm41 0-16 2.3v3.7l16-2.3Z"/>
+  </g>
+</svg>

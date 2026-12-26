@@ -1,88 +1,132 @@
 # Project Knight
 
-Control Windows with a webcam, mirror both hands as articulated 3D gauntlets, and explore a periodic table in which every element opens into a model you can turn and magnify. Tracking and rendering run locally.
+Knight puts you inside a helmet. Your webcam finds your hands, and every movement of your fingers drives a pair of armoured gauntlets on the screen. The same hands can move the mouse of your computer, and you can simply talk to Knight. It answers.
 
-![Motion studio with two red and gold gauntlets](docs/studio.png)
+Everything runs on your own computer. No account, no key, no cloud.
 
-## Run on Windows
+![The view from inside the helmet, with both hands in crimson armour](docs/suit.jpg)
 
-Use 64-bit Windows 11, **x64 [Python 3.13](https://www.python.org/downloads/windows/)** with the Python launcher, the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), a webcam and a WebGL 2 capable GPU. The repository includes the x64 Python bindings, WebView2 loader, MediaPipe models, renderer and artwork. No package installation or API key is needed after cloning.
+| | |
+|---|---|
+| ![Hologram view](docs/hologram.jpg) **Hologram.** The armour alone, in a room with depth. Move your head and you look around it. | ![Vision view](docs/vision.jpg) **Vision.** What the computer sees, step by step, with the time every step takes. |
+| ![An atom of iron between two gauntlets](docs/atom.jpg) **Elements.** All 118 elements as models you can grab, turn and open, down to the quarks. | ![Periodic table](docs/elements.jpg) **The table.** Point at an element and pinch, or say its name. |
+
+## Start
+
+You need Windows 11 (64-bit), [Python 3.12 or newer](https://www.python.org/downloads/windows/) (64-bit), a webcam and a graphics card. Add a microphone if you want to talk.
 
 ```powershell
 git clone https://github.com/Ricoo05/Project-Knight.git
-Set-Location Project-Knight
-py -3.13 -I -B knight.pyw
+cd Project-Knight
+py knight.pyw
 ```
 
-To create a desktop shortcut, run `.\tools\shortcut.ps1` from the checkout. If the camera is unavailable, close competing camera apps and check Windows camera access for desktop apps. The lab can also be explored without a camera using clicks, dragging and the wheel.
+The first start opens a small setup. It installs 30 MB of packages into Knight's own folder and, if you want the voice, downloads 741 MB of speech networks. Every download is compared with a checksum before it is used. From then on Knight starts right away. You can add the voice later in the settings.
 
-## Motion studio
+## Hands
 
-The camera starts when Knight opens. Windows input starts **off**. The studio stays clear while searching. The first hand appears immediately upon detection. A new second hand needs two consecutive detections. If tracking drops, the studio clears the hands after a short grace period. Turn the camera off for a single animated preview. With a single hand in standby, hold an index pinch to cycle the four finishes. If the elbow is outside the image, Knight estimates the forearm direction.
-
-| Intent | Gesture |
+| Show | What happens |
 |---|---|
-| Enable desktop control | Hold a V sign with one hand for 1.5 seconds |
-| Move | Point with only the index finger extended and thumb away |
-| Click or drag | Point first, pinch and release to click. Hold for half a second and move while pinched to drag |
-| Right-click | While pointing, touch thumb to middle fingertip |
-| Scroll | Move two extended fingers up or down |
-| Zoom in compatible apps | Raise both index fingers. Spread horizontally to zoom in or move together to zoom out. With one hand, keep the last three fingers extended and vary the thumb–index gap |
-| Toggle keyboard | Hold index, middle and ring fingers up for a second |
-| Pause | Show one open palm |
-| Stop | Hold a fist, remove your hands for two seconds, or press **Esc** |
+| Point with one finger | Moves the pointer. Inside Knight it reaches every button. |
+| Pinch and let go | Click. Twice is a double click. Keep pinching to drag. |
+| Thumb to middle finger | Right click |
+| Two fingers up | Move them up or down to scroll. |
+| Both index fingers up | Pull them apart or together to zoom. |
+| Three fingers, one second | On-screen keyboard. Change the gap between thumb and index finger to zoom. |
+| Open palm | Pauses the pointer. Facing the camera, it charges the light in your palm. Push forward to fire. |
+| **V sign, one and a half seconds** | **Takes control of Windows.** Knight shrinks to a small window. |
+| **Fist** | **Gives control back.** So do Esc, or no hand in view for two seconds. |
 
-The amber rectangle maps to the entire primary monitor. **Reach 3.5×** starts with a region about 19% of the camera width and 17% of its height. Select Reach to cycle through eight settings up to **5×**. Larger values need less finger travel. Start with a blank document. Gesture recognition can make mistakes. Secure desktops, sign-in and elevated applications may require physical input.
+Knight never touches your mouse before you hold the V sign or say "take control".
 
-The renderer follows the display refresh rate. Camera frames are processed separately with a one-frame queue. The FPS readout measures rendering and the Hz readout measures completed tracking updates. On a 60 Hz display the cursor can update between camera samples. Capture rate, tracking rate and latency depend on hardware, lighting and scene complexity.
+<img src="docs/control.jpg" width="292" alt="The small window while a hand is in control of Windows">
 
-## Element lab
+## Voice
 
-![All 118 elements in the interactive periodic table](docs/table.png)
+Say "Knight", then what you want. After an answer you can go on for a few seconds without the name. Press Space to skip the name altogether.
 
-Click **Periodic table** in the top bar with your mouse. The lab stops desktop input. Point at a tile or button and pinch, then release. Holding still for about a second also selects it.
+| Say | What happens |
+|---|---|
+| "Suit up", "Stealth finish", "Fire" | The armour |
+| "Take control", "Scroll down", "Undo", "Next tab" | Windows, without touching anything |
+| "Open Spotify", "Search for tomorrow's weather" | Programs and the web |
+| "Type hello", "Take dictation" | Writes where the cursor is, until "stop dictation". "Scratch that" removes the last sentence. |
+| "Volume up", "Pause", "What time is it?" | Sound, music and small questions |
+| "Show me gold" | Opens an element |
+| "What do you see?", "How many fingers?" | Knight looks through the camera and tells you |
 
-- Pinch a sphere in the model or select **Nucleus**. Pick a proton or neutron, then a valence quark or gluon. The inset highlights the selected nucleon. Arrows cycle through all of them, including hidden ones. Positions and identifiers belong to the model.
-- **Electron orbitals** shows a sampled probability cloud for each occupied subshell. Arrows change subshells. The two colors represent signs of the wavefunction. Select **Electron** for properties. **Element properties** shows the available physical and chemical data.
-- Move two extended fingers on one hand to rotate. Spread two index fingers horizontally to zoom in and bring them together to zoom out. For one-handed zoom, raise the last three fingers and change the horizontal gap between thumb and index. Show a V to end zoom. **Full view** fills the screen and hides panels.
-- Select **Freeze** to stop motion. Hold a fist for 0.8 seconds to go back. Release between steps. With a molecule open, pinch any constituent atom to inspect its element.
+Knight speaks with a synthetic British voice. It is not a copy of a real person's voice.
 
-![Iron-56 shell model](docs/iron.png)
+**Hindi, Gujarati and requests in your own words** need an OpenAI key, which you can add in the settings. Windows keeps it in its Credential Manager.
 
-![Inside an illustrative proton in iron-56](docs/proton.png)
+## How well it works
 
-![Oxygen 2p reference orbital](docs/orbital.png)
+Measured on a laptop (i7-10750H, RTX 2060, 60 Hz display) with a recorded 30 fps webcam picture. Knight was allowed 4 of the 12 processor threads.
 
-Each of the 118 elements has a neutral atom model. The nucleus uses a representative isotope and the shells follow the [PubChem periodic table](https://pubchem.ncbi.nlm.nih.gov/periodic-table/). Orbit lines, particle sizes and distances are schematic. Some electron configurations are predictions. Fourteen elements have a related ball-and-stick molecule example. Bond order and scale are simplified. Desktop zoom uses Ctrl + wheel. Other programs do not acquire the lab's 3D models.
+- **60 pictures a second.** In 50 seconds of conversation, with speech being understood and spoken at the same time, one of 2,999 pictures came late, by 5 ms.
+- **21 ms to find both hands** in a camera picture, 95 % of the time within 31 ms. By the time you see it, a camera picture is about 40 ms old. Knight predicts where your hands are now and draws them there.
+- **A steadier pointer.** The same synthetic movements, followed by the first version of Knight and by this one. Distance from the true position in pixels, on a screen 1,920 pixels wide:
 
-## Development
+| Movement | First version, typical / worst | Now, typical / worst |
+|---|---|---|
+| Holding still | 4.5 / 16 | **1.9 / 5** |
+| Aiming slowly | 4.7 / 17 | **2.6 / 7** |
+| Reaching for something | 36.8 / 258 | **16.3 / 96** |
+| Waving | 86.8 / 218 | **34.8 / 99** |
 
-The hydrogenic reference uses the [radial wavefunction](https://qm.qft.org/wave-mechanics/radial-wavefunctions/) and one angular state (m = 0) at a normalized scale. It omits many-electron interactions. Particle properties use [NIST CODATA](https://physics.nist.gov/cuu/pdf/RevModPhys.97.025002.pdf), [CERN’s Standard Model overview](https://home.cern/science/physics/standard-model/) and [DOE’s quark and gluon overview](https://www.energy.gov/science/doe-explainsquarks-and-gluons). The particle interiors and color conventions are conceptual.
+Typical is the root mean square. `npm run bench` in `web/` repeats the comparison.
 
-- `knight.pyw` hosts the local WebView and handles Windows input, timeouts and emergency release. `keypanel.py` provides the on-screen keyboard.
-- `site/camera.js` and `site/sensor.js` handle capture and inference. `site/gestures.js`, `site/pointer.js` and `site/duet.js` handle input.
-- `site/scene.js`, `site/metal.js`, `site/finish.js` and `site/instrument.js` draw the gauntlets and instruments.
-- `site/lab.js` handles lab interaction. `site/atoms.js` generates models. `tools/elements.mjs` rebuilds `site/elements.js` from the [PubChem data endpoint](https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON).
-- `tests/` contains offline JavaScript checks. Node.js 24 or newer is only needed for development.
+## Privacy
+
+- Camera pictures and sound are processed in memory. They are never saved.
+- Without an OpenAI key, Knight sends nothing you say anywhere. If you ask it to search for something, your browser does that.
+- The page that sees the camera cannot reach the internet. That also stops the usage statistics that MediaPipe, the hand tracking library, would otherwise send to Google.
+- With an OpenAI key, sound and text go to OpenAI in two cases: while you dictate in Hindi or Gujarati, and when you called Knight and it did not understand. Camera pictures never do.
+- Settings, Knight's recorded answers and a log are in `%LOCALAPPDATA%\Project Knight`. What you say or type is not written to the log.
+
+## Limits
+
+- Windows does not let programs like this one control its sign-in screen, its permission prompts, or programs that run as administrator. Use the real mouse there.
+- Tracking gets worse in the dark, with gloves, and when your hands cover each other. The Vision view says when the picture is too dark.
+- Without a key, Knight understands English only. Noise and strong accents lead to mistakes.
+- Another program that keeps the graphics card busy costs pictures. Next to a Blender render, Knight dropped to 47 a second.
+- Atoms are drawn to be understood, not to scale. The lab says where a model simplifies.
+
+## Develop
+
+| Where | What |
+|---|---|
+| `knight/` | The Windows program in Python: window, mouse and keyboard, conversation, setup |
+| `knight/voice/` | A process of its own that listens and speaks |
+| `web/src/` | Everything you see, in TypeScript: tracking, armour, helmet, element lab |
+| `app/` | The finished page. `web/` builds it and the program shows it. |
+| `vendor/` | Microsoft's signed libraries for the browser view |
+
+How it fits together, and why: **[docs/architecture.md](docs/architecture.md)**
+
+The page, with [Node.js 24 or newer](https://nodejs.org/):
 
 ```powershell
-node tests/motion.mjs
-node tests/interaction.mjs
-node tests/controls.mjs
-node tests/response.mjs
-node tests/crossing.mjs
-node tests/matter.mjs
-New-Item -ItemType Directory -Force qa
-py -3.13 -I -B knight.pyw gesture
-Get-Content qa/gesture.log -Tail 14
-py -3.13 -I -B knight.pyw two
-Get-Content qa/two.log -Tail 2
+cd web
+npm ci
+npm run dev        # the interface in a browser, http://localhost:5317
+npm test           # hand model, gestures, pointer, layout of the helmet
+npm run build      # writes app/
 ```
 
-The response test measures frames to 90% of a wrist movement and finger bend after a new landmark sample arrives. The camera check (`py -3.13 -I -B knight.pyw camera` with the QA directory present) reports median and 95th-percentile times from frame receipt to the first render submission. Neither measurement includes sensor exposure or display latency.
+The program:
 
-## Local data and credits
+```powershell
+pip install --require-hashes -r requirements.txt
+pip install pytest ruff
+pytest
+python -m knight --dry --camera hands.mjpeg --microphone talk.wav
+```
 
-Normal operation keeps camera frames and joint coordinates in memory. The app uses the local WebView profile under `%LOCALAPPDATA%\Project Knight` for preferences and cache. It has no cloud inference, telemetry endpoint or sign-in. Test captures in `qa/` are excluded from Git.
+`--dry` runs the whole program silently and without touching the mouse, the keyboard or other programs. It writes down what it would have done. `--camera` and `--microphone` replace the devices with recordings.
 
-See the [complete controls](Guide.txt) and [third-party credits](licenses/Credits.txt). The studio uses a [Poly Haven HDR environment](https://polyhaven.com/a/studio_small_08), Three.js, MediaPipe and WebView2.
+## Credits
+
+The gauntlets were modelled for Knight in Blender. Hand tracking builds on MediaPipe, hearing on Parakeet and Silero, speaking on Kokoro, and drawing on Three.js. Everything Knight uses, with sources and licences, is listed in **[CREDITS.md](CREDITS.md)**.
+
+This is a personal project. It is not connected to any film or its makers.
