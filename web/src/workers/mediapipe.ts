@@ -6,6 +6,10 @@ export async function loadEngine(base: string) {
   await import(/* @vite-ignore */ files.wasmLoaderPath);
   // The library forgets the engine after the first model. Keep handing it out.
   const engine = Reflect.get(self, 'ModuleFactory');
-  Object.defineProperty(self, 'ModuleFactory', { configurable: true, get: () => engine, set: () => undefined });
+  Object.defineProperty(self, 'ModuleFactory', {
+    configurable: true,
+    get: () => engine,
+    set: () => undefined,
+  });
   return files;
 }

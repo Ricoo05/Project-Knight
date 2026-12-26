@@ -6,7 +6,10 @@ export interface CameraFeed {
   height: number;
 }
 
-type FrameSource = new (init: { track: MediaStreamTrack; maxBufferSize: number }) => { readable: ReadableStream<VideoFrame> };
+type FrameSource = new (init: {
+  track: MediaStreamTrack;
+  maxBufferSize: number;
+}) => { readable: ReadableStream<VideoFrame> };
 
 /** Frames straight from the camera, without going through a video element. Null where unsupported. */
 export function rawFrames(track: MediaStreamTrack): ReadableStream<VideoFrame> | null {
@@ -32,7 +35,9 @@ export async function openCamera(deviceId?: string): Promise<CameraFeed> {
 
 export async function listCameras() {
   const devices = await navigator.mediaDevices.enumerateDevices();
-  return devices.filter((d) => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}` }));
+  return devices
+    .filter((d) => d.kind === 'videoinput')
+    .map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}` }));
 }
 
 /** Horizontal field of view in degrees. Browsers do not tell, so known wide cameras are listed. */

@@ -73,7 +73,8 @@ export interface LightSeen {
 
 export type ContextResult = FaceSeen | BodySeen | ObjectsSeen | LightSeen;
 
-export type WorkerNotice = { type: 'ready'; detail: string } | { type: 'failed'; reason: string } | { type: 'ended' };
+export type WorkerNotice =
+  { type: 'ready'; detail: string } | { type: 'failed'; reason: string } | { type: 'ended' };
 
 export type HandsCommand =
   | { type: 'load'; base: string; context: MessagePort }
@@ -81,4 +82,6 @@ export type HandsCommand =
   | { type: 'stream'; readable: ReadableStream<VideoFrame>; tan: number }
   | { type: 'frame'; frame: VideoFrame | ImageBitmap; stamp: number; tan: number };
 
-export type ContextCommand = { type: 'load'; base: string; frames: MessagePort } | { type: 'enable'; face: boolean; body: boolean; objects: boolean };
+export type ContextCommand =
+  | { type: 'load'; base: string; frames: MessagePort }
+  | { type: 'enable'; face: boolean; body: boolean; objects: boolean };

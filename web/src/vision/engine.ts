@@ -77,8 +77,14 @@ export class Vision {
     this.ready ??= new Promise((resolve, reject) => {
       const base = new URL('.', document.baseURI).href;
       const link = new MessageChannel();
-      const hands = new Worker(new URL('../workers/hands.worker.ts', import.meta.url), { type: 'module', name: 'hands' });
-      const context = new Worker(new URL('../workers/context.worker.ts', import.meta.url), { type: 'module', name: 'context' });
+      const hands = new Worker(new URL('../workers/hands.worker.ts', import.meta.url), {
+        type: 'module',
+        name: 'hands',
+      });
+      const context = new Worker(new URL('../workers/context.worker.ts', import.meta.url), {
+        type: 'module',
+        name: 'context',
+      });
       hands.onerror = (e) => reject(new Error(e.message));
       hands.onmessage = ({ data }: MessageEvent<HandsFrame | WorkerNotice>) => {
         if (data.type === 'hands') this.receive(data);
@@ -88,7 +94,8 @@ export class Vision {
         } else if (data.type === 'failed') {
           reject(new Error(data.reason));
           this.fail('engine', data.reason);
-        } else if (this.state === 'live' && this.feed?.track.readyState === 'ended') this.fail('lost', 'The camera stopped.');
+        } else if (this.state === 'live' && this.feed?.track.readyState === 'ended')
+          this.fail('lost', 'The camera stopped.');
       };
       context.onmessage = ({ data }: MessageEvent<ContextResult | WorkerNotice>) => this.receiveContext(data);
       hands.postMessage({ type: 'load', base, context: link.port1 } satisfies HandsCommand, [link.port1]);
@@ -116,7 +123,16 @@ export class Vision {
     } catch (e) {
       const name = e instanceof DOMException ? e.name : '';
       const detail = e instanceof Error ? e.message : String(e);
-      this.fail(name === 'NotAllowedError' ? 'denied' : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'missing' : name === 'NotReadableError' ? 'busy' : 'engine', detail);
+      this.fail(
+        name === 'NotAllowedError'
+          ? 'denied'
+          : name === 'NotFoundError' || name === 'OverconstrainedError'
+            ? 'missing'
+            : name === 'NotReadableError'
+              ? 'busy'
+              : 'engine',
+        detail,
+      );
     }
   }
 
@@ -153,7 +169,8 @@ export class Vision {
 
   /** Forgets hands that have been gone for a while. Call once per displayed frame. */
   prune(time: number) {
-    for (const [id, h] of this.hands) if (time - h.time > LINGER + (this.latest?.period ?? 33)) this.hands.delete(id);
+    for (const [id, h] of this.hands)
+      if (time - h.time > LINGER + (this.latest?.period ?? 33)) this.hands.delete(id);
   }
 
   private receive(data: HandsFrame) {
@@ -172,7 +189,14 @@ export class Vision {
     for (const seen of data.hands) {
       let live = this.hands.get(seen.id);
       if (!live || seen.fresh) {
-        live = { id: seen.id, side: seen.side, seen, estimate: new HandEstimate(), time: data.time, since: data.time };
+        live = {
+          id: seen.id,
+          side: seen.side,
+          seen,
+          estimate: new HandEstimate(),
+          time: data.time,
+          since: data.time,
+        };
         this.hands.set(seen.id, live);
       }
       live.seen = seen;
@@ -212,7 +236,11 @@ export class Vision {
       const d = [0, 1, 2].map((k) => p[elbow * 4 + k]! - p[wrist * 4 + k]!);
       const v = [d[0]!, -d[1]! / aspect, -d[2]! * 0.6];
       const n = Math.hypot(...v);
-      if (n > 0.02) this.forearms[side].push(v.map((e) => e / n), time);
+      if (n > 0.02)
+        this.forearms[side].push(
+          v.map((e) => e / n),
+          time,
+        );
     }
   }
 

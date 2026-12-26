@@ -15,7 +15,9 @@ import type { Side } from './tracker.ts';
 
 export type DesktopAction =
   | { type: 'arm'; on: boolean; why: 'gesture' | 'fist' | 'away' }
-  | { type: 'click' | 'right' | 'down' | 'up' | 'keyboard' | 'finish' | 'studio' }
+  | { type: 'click' | 'right' | 'down' | 'up' | 'keyboard' }
+  | { type: 'finish' }
+  | { type: 'studio' }
   | { type: 'scroll' | 'zoom'; step: 1 | -1 };
 
 export interface ControlHand {
@@ -120,9 +122,12 @@ export class DesktopControl {
   /** With two hands visible, a single active one leads. A resting second hand must not interrupt a click. */
   private leader(hands: readonly ControlHand[]): ControlHand | null {
     if (hands.some((h) => h.features.tucked)) return null;
-    const active = hands.filter(({ features: f }) => !f.open && (f.point || f.pinch < 0.49 || f.two || f.three));
+    const active = hands.filter(
+      ({ features: f }) => !f.open && (f.point || f.pinch < 0.49 || f.two || f.three),
+    );
     if (active.length === 1) return active[0]!;
-    if (!active.length && !hands.every((h) => h.features.open)) return hands.find((h) => h.side === this.side) ?? null;
+    if (!active.length && !hands.every((h) => h.features.open))
+      return hands.find((h) => h.side === this.side) ?? null;
     return null;
   }
 
@@ -163,7 +168,13 @@ export class DesktopControl {
     const pointing = f.point && f.pinch > (this.steady ? 0.39 : 0.45);
 
     // Middle, ring and little finger raised: the thumb and index finger zoom instead of clicking.
-    if (!this.press && f.extended[1] && f.extended[2] && f.extended[3] && (!this.aimed || f.open || this.spread)) {
+    if (
+      !this.press &&
+      f.extended[1] &&
+      f.extended[2] &&
+      f.extended[3] &&
+      (!this.aimed || f.open || this.spread)
+    ) {
       const gap = Math.abs(image[12]! - image[24]!) * aspect;
       this.spread ??= {
         gap,

@@ -23,7 +23,8 @@ const solvers = new Map<number, { solver: HandSolver; pose: HandPose | null; tim
 /** Recent differences between arrival and the camera's own timestamps. The smallest is the true offset. */
 const delays: number[] = [];
 
-const post = (message: HandsFrame | WorkerNotice, transfer: Transferable[] = []) => self.postMessage(message, { transfer });
+const post = (message: HandsFrame | WorkerNotice, transfer: Transferable[] = []) =>
+  self.postMessage(message, { transfer });
 
 async function load(base: string) {
   const files = await loadEngine(base);

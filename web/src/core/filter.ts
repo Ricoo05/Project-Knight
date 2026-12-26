@@ -212,7 +212,8 @@ export class Smoothed extends Timed {
     // What is on screen must stay continuous: remember the step and let `read` fade it out.
     const seen = !Number.isNaN(this.shownAt);
     const age = (this.shownAt - this.time) / 1000;
-    if (seen) for (let d = 0; d < value.length; d++) offset[d] = offset[d]! + value[d]! + outlook(filter, d, age);
+    if (seen)
+      for (let d = 0; d < value.length; d++) offset[d] = offset[d]! + value[d]! + outlook(filter, d, age);
     for (let d = 0; d < value.length; d++) {
       value[d] = value[d]! + filter.advance(d, dt);
       work[d] = sample[d]! - value[d]!;

@@ -14,5 +14,6 @@ export function sealNetwork() {
     // Outside addresses are pointed at nothing, so the caller sees an ordinary failed request.
     open.call(this, method, local(url) ? url : 'data:,', true);
   };
-  for (const name of ['WebSocket', 'EventSource', 'WebTransport'] as const) Reflect.deleteProperty(self, name);
+  for (const name of ['WebSocket', 'EventSource', 'WebTransport'] as const)
+    Reflect.deleteProperty(self, name);
 }

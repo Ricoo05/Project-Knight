@@ -77,7 +77,16 @@ export function features(world: Vec, image: Vec, aspect: number): HandFeatures {
 export const touching = (f: HandFeatures) => f.pinch <= 0.32;
 export const released = (f: HandFeatures) => f.pinch >= 0.48;
 
-export type Sign = 'Pinch' | 'Fist' | 'V sign' | 'Two fingers' | 'Three fingers' | 'Open palm' | 'Point' | 'Thumb up' | 'Relaxed';
+export type Sign =
+  | 'Pinch'
+  | 'Fist'
+  | 'V sign'
+  | 'Two fingers'
+  | 'Three fingers'
+  | 'Open palm'
+  | 'Point'
+  | 'Thumb up'
+  | 'Relaxed';
 
 /** A name for the current pose. The network's own classifier decides only what geometry leaves open. */
 export function nameSign(f: HandFeatures, network: string, confidence: number): Sign {

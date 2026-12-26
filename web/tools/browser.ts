@@ -10,7 +10,17 @@ export interface Session {
   outside: string[];
 }
 
-export async function open(url: string, options: { feed?: string; audio?: string; width?: number; height?: number; visible?: boolean; args?: string[] } = {}): Promise<Session> {
+export async function open(
+  url: string,
+  options: {
+    feed?: string;
+    audio?: string;
+    width?: number;
+    height?: number;
+    visible?: boolean;
+    args?: string[];
+  } = {},
+): Promise<Session> {
   const { feed, audio, width = 1920, height = 1080, visible = false, args = [] } = options;
   const browser = await chromium.launch({
     channel: 'chrome',
@@ -27,7 +37,10 @@ export async function open(url: string, options: { feed?: string; audio?: string
       ...args,
     ],
   });
-  const context = await browser.newContext({ viewport: { width, height }, permissions: ['camera', 'microphone'] });
+  const context = await browser.newContext({
+    viewport: { width, height },
+    permissions: ['camera', 'microphone'],
+  });
   const page = await context.newPage();
   const problems: string[] = [];
   const outside: string[] = [];
@@ -35,7 +48,8 @@ export async function open(url: string, options: { feed?: string; audio?: string
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('console', (m) => {
     // TensorFlow Lite writes its start-up notice to the error stream.
-    if ((m.type() === 'error' || m.type() === 'warning') && !/^INFO:/.test(m.text())) problems.push(`${m.type()}: ${m.text()}`);
+    if ((m.type() === 'error' || m.type() === 'warning') && !/^INFO:/.test(m.text()))
+      problems.push(`${m.type()}: ${m.text()}`);
   });
   context.on('request', (r) => {
     if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url())) outside.push(r.url());

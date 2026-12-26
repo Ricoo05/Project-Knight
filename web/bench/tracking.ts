@@ -66,7 +66,12 @@ export function run(path: Path, make: () => Method, seed = 1) {
     const exposed = k * 33.367;
     const captured = exposed + (r.next() < 0.12 ? 11 * r.next() + 4 : 3.2 * r.next());
     const [x, y] = path(exposed / 1000);
-    events.push({ at: captured + 9 + 8 * r.next(), captured, x: x + NOISE * r.gauss(), y: y + NOISE * 1.78 * r.gauss() });
+    events.push({
+      at: captured + 9 + 8 * r.next(),
+      captured,
+      x: x + NOISE * r.gauss(),
+      y: y + NOISE * 1.78 * r.gauss(),
+    });
   }
   let i = 0;
   let error = 0;
@@ -88,7 +93,10 @@ export function run(path: Path, make: () => Method, seed = 1) {
     const [tx, ty] = path(now / 1000);
     const [px, py] = path(now / 1000 - 1 / 60);
     const e = Math.hypot(p[0] - tx, (p[1] - ty) * 0.5625) * SCREEN;
-    const step = [(p[0] - last![0]) * SCREEN - (tx - px) * SCREEN, ((p[1] - last![1]) - (ty - py)) * SCREEN * 0.5625];
+    const step = [
+      (p[0] - last![0]) * SCREEN - (tx - px) * SCREEN,
+      (p[1] - last![1] - (ty - py)) * SCREEN * 0.5625,
+    ];
     error += e * e;
     shake += (step[0]! - lastStep[0]!) ** 2 + (step[1]! - lastStep[1]!) ** 2;
     worst = Math.max(worst, e);
@@ -155,9 +163,21 @@ async function firstVersion(): Promise<(() => Method) | null> {
 
 if (process.argv[1]?.endsWith('tracking.ts')) {
   const old = await firstVersion();
-  const methods: Record<string, () => Method> = { raw, 'one euro': () => oneEuro(), ...(old && { 'version 1': old }), 'version 2': () => knight() };
-  console.log('Distance from the true position on a 1920 px screen: rms error / worst error / frame-to-frame judder, px\n');
-  console.log(''.padEnd(13) + Object.keys(methods).map((m) => m.padStart(22)).join(''));
+  const methods: Record<string, () => Method> = {
+    raw,
+    'one euro': () => oneEuro(),
+    ...(old && { 'version 1': old }),
+    'version 2': () => knight(),
+  };
+  console.log(
+    'Distance from the true position on a 1920 px screen: rms error / worst error / frame-to-frame judder, px\n',
+  );
+  console.log(
+    ''.padEnd(13) +
+      Object.keys(methods)
+        .map((m) => m.padStart(22))
+        .join(''),
+  );
   for (const [name, path] of Object.entries(PATHS)) {
     const cells = Object.values(methods).map((make) => {
       const r = run(path, make);

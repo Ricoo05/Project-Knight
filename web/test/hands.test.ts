@@ -45,7 +45,8 @@ describe('hand identity', () => {
   it('merges one hand that is reported twice', () => {
     const t = new HandTracker();
     const copy = { ...hand('right', 0.302), side: 'left' as const };
-    for (let i = 0; i < 20; i++) expect(t.update([hand('right', 0.3), copy], i * FRAME, ASPECT)).toHaveLength(1);
+    for (let i = 0; i < 20; i++)
+      expect(t.update([hand('right', 0.3), copy], i * FRAME, ASPECT)).toHaveLength(1);
   });
 
   it('keeps left and right through a crossing and a wrong label', () => {
@@ -75,14 +76,24 @@ const BASE: HandFeatures = {
   fist: false,
   tucked: false,
 };
-const FIST: HandFeatures = { ...BASE, curl: [1, 1, 1, 1, 1], extended: [false, false, false, false], point: false, fist: true, tucked: true, pinch: 0.7 };
+const FIST: HandFeatures = {
+  ...BASE,
+  curl: [1, 1, 1, 1, 1],
+  extended: [false, false, false, false],
+  point: false,
+  fist: true,
+  tucked: true,
+  pinch: 0.7,
+};
 const V: HandFeatures = { ...BASE, extended: [true, true, false, false], point: false, two: true, v: true };
 const PINCH: HandFeatures = { ...BASE, pinch: 0.22, point: false, extended: [false, false, false, false] };
 
 /** Plays hand poses into the controller at 30 frames per second and records what it does. */
 function player() {
   const log: string[] = [];
-  const control = new DesktopControl((a: DesktopAction) => log.push('step' in a ? `${a.type}${a.step}` : a.type === 'arm' ? `arm:${a.on}` : a.type));
+  const control = new DesktopControl((a: DesktopAction) =>
+    log.push('step' in a ? `${a.type}${a.step}` : a.type === 'arm' ? `arm:${a.on}` : a.type),
+  );
   let time = 1000;
   const image = (x: number, y: number) => {
     const p = new Float32Array(63);

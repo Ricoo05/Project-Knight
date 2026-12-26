@@ -1,12 +1,9 @@
 * text=auto eol=lf
-pydeps/** -text linguist-vendored
-site/lib/** -text linguist-vendored
-site/fonts/** -text linguist-vendored
-*.ico binary
-*.png binary
-*.dll binary
-*.pyd binary
-*.woff2 binary
-*.task binary
-*.hdr binary
+*.cmd text eol=crlf
+*.glb binary
 *.wasm binary
+*.task binary
+*.tflite binary
+app/build/** linguist-generated
+app/index.html linguist-generated
+web/src/ui/face-lines.ts linguist-generated

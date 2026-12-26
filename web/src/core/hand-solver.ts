@@ -123,7 +123,11 @@ export class HandSolver {
     const { base } = this.shape;
     for (let f = 1; f < CHAINS; f++) {
       const j = CHAIN_START[f]!;
-      size += Math.hypot(world[j * 3]! - world[0]!, world[j * 3 + 1]! - world[1]!, world[j * 3 + 2]! - world[2]!);
+      size += Math.hypot(
+        world[j * 3]! - world[0]!,
+        world[j * 3 + 1]! - world[1]!,
+        world[j * 3 + 2]! - world[2]!,
+      );
       mine += Math.hypot(base[f * 3]!, base[f * 3 + 1]!, base[f * 3 + 2]!);
     }
     const k = clamp(mine / Math.max(size, 1e-6), 0.5, 2.5);
@@ -142,12 +146,30 @@ export class HandSolver {
     const { metric: w, shape, ang, rot, pos, kin } = this;
     const c = obs.chirality;
     const b = shape.base;
-    this.frame(this.m, w[27]! + w[39]!, w[28]! + w[40]!, w[29]! + w[41]!, w[51]! - w[15]!, w[52]! - w[16]!, w[53]! - w[17]!);
-    this.frame(this.n, (b[6]! + b[9]!) * c, b[7]! + b[10]!, b[8]! + b[11]!, (b[12]! - b[3]!) * c, b[13]! - b[4]!, b[14]! - b[5]!);
+    this.frame(
+      this.m,
+      w[27]! + w[39]!,
+      w[28]! + w[40]!,
+      w[29]! + w[41]!,
+      w[51]! - w[15]!,
+      w[52]! - w[16]!,
+      w[53]! - w[17]!,
+    );
+    this.frame(
+      this.n,
+      (b[6]! + b[9]!) * c,
+      b[7]! + b[10]!,
+      b[8]! + b[11]!,
+      (b[12]! - b[3]!) * c,
+      b[13]! - b[4]!,
+      b[14]! - b[5]!,
+    );
     for (let i = 0; i < 3; i++)
       for (let j = 0; j < 3; j++)
         rot[i * 3 + j] =
-          this.m[i * 3]! * this.n[j * 3]! + this.m[i * 3 + 1]! * this.n[j * 3 + 1]! + this.m[i * 3 + 2]! * this.n[j * 3 + 2]!;
+          this.m[i * 3]! * this.n[j * 3]! +
+          this.m[i * 3 + 1]! * this.n[j * 3 + 1]! +
+          this.m[i * 3 + 2]! * this.n[j * 3 + 2]!;
 
     pos.fill(0);
     ang.fill(0);
@@ -249,7 +271,10 @@ export class HandSolver {
       oldAng.set(ang);
       for (let a = 0; a < 3; a++) pos[a] = pos[a]! + clamp(step[a]!, -0.15, 0.15);
       pos[2] = Math.min(pos[2]!, -0.07);
-      matFromQ(m, qExp(q, clamp(step[3]!, -0.7, 0.7), clamp(step[4]!, -0.7, 0.7), clamp(step[5]!, -0.7, 0.7)));
+      matFromQ(
+        m,
+        qExp(q, clamp(step[3]!, -0.7, 0.7), clamp(step[4]!, -0.7, 0.7), clamp(step[5]!, -0.7, 0.7)),
+      );
       matMul(rot, 0, m, 0, oldRot, 0);
       for (let k = 0; k < ANGLES; k++) ang[k] = oldAng[k]! + clamp(step[6 + k]!, -0.6, 0.6);
       const next = this.evaluate(obs, false);
@@ -444,7 +469,8 @@ export class HandSolver {
     for (let f = 0; f < CHAINS; f++) {
       const j = CHAIN_START[f]! * 3;
       for (let a = 0; a < 3; a++) {
-        const seen = (rot[a]! * w[j]! + rot[3 + a]! * w[j + 1]! + rot[6 + a]! * w[j + 2]!) * (a === 0 ? chirality : 1);
+        const seen =
+          (rot[a]! * w[j]! + rot[3 + a]! * w[j + 1]! + rot[6 + a]! * w[j + 2]!) * (a === 0 ? chirality : 1);
         const i = f * 3 + a;
         const home = initial.base[i]!;
         shape.base[i] = clamp(shape.base[i]! + (seen - shape.base[i]!) * rate, home - 0.008, home + 0.008);

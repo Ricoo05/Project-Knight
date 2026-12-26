@@ -19,7 +19,10 @@ export class Meter {
 
   /** Oldest to newest. */
   history(): number[] {
-    return Array.from({ length: this.count }, (_, i) => this.values[(this.next - this.count + i + this.values.length) % this.values.length]!);
+    return Array.from(
+      { length: this.count },
+      (_, i) => this.values[(this.next - this.count + i + this.values.length) % this.values.length]!,
+    );
   }
 
   quantile(q: number) {

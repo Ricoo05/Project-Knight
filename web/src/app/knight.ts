@@ -1,0 +1,383 @@
+// The conductor: camera frames in, pictures and actions out.
+
+import { AirCursor, type AirHit } from '../core/air-cursor.ts';
+import { type DesktopAction, DesktopControl } from '../core/desktop.ts';
+import type { HandFeatures, Sign } from '../core/gestures.ts';
+import { clamp, dist3 } from '../core/math.ts';
+import { now } from '../core/time.ts';
+import type { Side } from '../core/tracker.ts';
+import { fromHost, hosted, toHost } from '../host/bridge.ts';
+import { Lab, useLab } from '../lab/lab.ts';
+import type { Part } from '../lab/model.ts';
+import { HandRig } from '../render/rig.ts';
+import { type Actor, Stage } from '../render/stage.ts';
+import { Suit, type SuitEvent } from '../render/suit.ts';
+import { Hud } from '../ui/hud.ts';
+import { type LiveHand, Vision } from '../vision/engine.ts';
+import type { HandsFrame } from '../workers/messages.ts';
+import { Pace } from './pace.ts';
+import { change, get, type Mode, notice, set, useKnight } from './store.ts';
+
+const SIDES: readonly Side[] = ['left', 'right'];
+/** The armour is a little larger than the hand inside it. */
+const FIT = 1.07;
+/** From drawing a picture to seeing it on the display. */
+const DISPLAY_DELAY = 14;
+/** Never guess further ahead than this. */
+const HORIZON = 125;
+const FINGERTIP = 0.017;
+
+/** Everything about one hand that the instruments show. */
+export interface HandView {
+  side: Side;
+  live: LiveHand | null;
+  rig: HandRig;
+  suit: Suit;
+  /** 0 to 1: how much of it is on screen. */
+  fade: number;
+  features: HandFeatures | null;
+  sign: Sign | null;
+  /** Metres. */
+  distance: number;
+  pinch: number;
+  /** Cosine towards the viewer. */
+  facing: number;
+}
+
+export type KnightEvent = SuitEvent | 'finish' | 'armed' | 'released' | 'press' | 'mode';
+
+export class Knight {
+  readonly vision = new Vision();
+  readonly stage: Stage;
+  readonly hud: Hud;
+  readonly pace = new Pace();
+  readonly air = new AirCursor<HTMLElement | Part>();
+  readonly lab: Lab;
+  readonly control: DesktopControl;
+  readonly views: Record<Side, HandView>;
+  /** 0 to 1 while a pose is being held, and what it will do. */
+  hold = { label: '', progress: 0 };
+  /** Milliseconds from a camera frame to the picture that shows it, and how far ahead the hand was predicted. */
+  delay = 0;
+  ahead = 0;
+  /** Milliseconds of work per picture. */
+  cost = 0;
+  onEvent: (event: KnightEvent, side: Side | null) => void = () => undefined;
+  /** Elements that move with every picture, set by the interface while they exist. */
+  wave: HTMLCanvasElement | null = null;
+  bar: HTMLElement | null = null;
+
+  private last = now();
+  private readonly elbow = new Float64Array(3);
+  private lastBeat = 0;
+  private stopped = false;
+  private hovered: HTMLElement | Part | null = null;
+
+  constructor(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement) {
+    this.stage = new Stage(canvas);
+    this.hud = new Hud(overlay, this);
+    this.lab = new Lab(this.stage);
+    this.lab.listen(canvas, () => get().mode === 'elements' && !!useLab.getState().place);
+    this.control = new DesktopControl((action) => this.act(action));
+    this.control.pointer.setReach(get().settings.reach);
+    this.views = { left: this.view('left'), right: this.view('right') };
+    this.vision.onFrame = (frame) => this.see(frame);
+    this.vision.onState = () => set({ camera: this.vision.state, problem: this.vision.problem });
+    this.vision.onContext = (r) => {
+      if (r.type === 'light') this.stage.look?.room(r.sides, get().mode === 'suit' ? 0.75 : 0);
+    };
+    fromHost((m) => {
+      if (m.type === 'armed') this.arm(m.on, m.why);
+      else if (m.type === 'window') {
+        set({ compact: m.compact, immersive: m.immersive });
+        this.control.compact = m.compact;
+      }
+    });
+    useKnight.subscribe((s, old) => {
+      if (s.settings.reach !== old.settings.reach) this.control.pointer.setReach(s.settings.reach);
+      if (s.settings.finish !== old.settings.finish) {
+        this.stage.change(s.settings.finish);
+        this.onEvent('finish', null);
+      }
+      if (s.settings.objects !== old.settings.objects)
+        this.vision.enable({ face: true, body: true, objects: s.settings.objects });
+      if (s.mode !== old.mode) this.enter(s.mode);
+      this.stage.inset = { right: s.panel === 'help' ? 0 : Math.min(420, innerWidth), top: 76 };
+      if (s.settings.camera !== old.settings.camera || s.settings.view !== old.settings.view)
+        void this.start();
+    });
+    addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  async load() {
+    const base = new URL('.', document.baseURI).href;
+    const { finish } = get().settings;
+    const step = async (name: 'vision' | 'armour', job: Promise<unknown>) => {
+      try {
+        await job;
+        set((s) => ({ boot: { ...s.boot, [name]: 'done' } }));
+      } catch (e) {
+        set((s) => ({ boot: { ...s.boot, [name]: 'failed' } }));
+        throw e;
+      }
+    };
+    await Promise.all([
+      step('vision', this.vision.load()),
+      step(
+        'armour',
+        this.stage.load(base, finish).then(async () => {
+          this.lab.model.prepare();
+          await this.stage.warmUp();
+          this.lab.model.prepared();
+        }),
+      ),
+      document.fonts.load("400 12px 'B612 Mono'"),
+      document.fonts.load("500 24px 'Saira'"),
+    ]);
+    this.enter(get().mode);
+    this.last = now();
+    requestAnimationFrame(this.frame);
+  }
+
+  async start() {
+    const { camera, view } = get().settings;
+    await this.vision.start(camera || undefined, view || undefined);
+  }
+
+  stop() {
+    this.stopped = true;
+    this.vision.stop();
+  }
+
+  fire(side?: Side) {
+    const ready = SIDES.filter((s) => this.views[s].live && (!side || s === side));
+    for (const s of ready) this.views[s].suit.fire();
+    return ready.length > 0;
+  }
+
+  nextFinish() {
+    const names = ['crimson', 'steel', 'stealth', 'hologram'] as const;
+    change({ finish: names[(names.indexOf(get().settings.finish) + 1) % names.length]! });
+  }
+
+  /** Taking control from the interface or by voice. Gestures and Windows go through here as well. */
+  arm(on: boolean, why: string) {
+    if (on && !hosted) {
+      notice('Desktop control needs the Knight app. This is only the page.');
+      this.control.setArmed(false, now());
+      return;
+    }
+    if (this.control.armed !== on) this.control.setArmed(on, now());
+    if (get().armed === on) return;
+    set({ armed: on });
+    if (why !== 'host') toHost({ type: 'arm', on, why });
+    this.onEvent(on ? 'armed' : 'released', null);
+  }
+
+  private act(action: DesktopAction) {
+    if (action.type === 'arm') this.arm(action.on, action.why);
+    else if (action.type === 'finish') this.nextFinish();
+    else if (action.type === 'studio') toHost({ type: 'window', op: 'studio' });
+    else toHost(action);
+  }
+
+  private enter(mode: Mode) {
+    this.stage.view = mode === 'elements' ? 'hologram' : mode;
+    this.vision.enable({ face: true, body: true, objects: get().settings.objects });
+    if (mode !== 'elements') this.lab.table();
+    this.onEvent('mode', null);
+  }
+
+  private view(side: Side): HandView {
+    return {
+      side,
+      live: null,
+      rig: new HandRig(),
+      suit: new Suit(),
+      fade: 0,
+      features: null,
+      sign: null,
+      distance: 0,
+      pinch: 0,
+      facing: 0,
+    };
+  }
+
+  private resize() {
+    // Above 1.5 the extra pixels cost much and show little.
+    const ratio = Math.min(devicePixelRatio || 1, 1.5);
+    this.stage.resize(innerWidth, innerHeight, ratio);
+    this.hud.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2));
+  }
+
+  /** A new camera frame: decide what the hands mean. */
+  private see(frame: HandsFrame) {
+    const { stage, vision } = this;
+    stage.setVideo(frame.width, frame.height, Math.tan((vision.view * Math.PI) / 360));
+    stage.showFrame(frame.frame);
+    const hands = [...vision.hands.values()].filter((h) => h.time === frame.time);
+    const aspect = frame.width / frame.height;
+    for (const side of SIDES) {
+      const sign = hands.find((h) => h.side === side)?.seen.sign ?? null;
+      if (get()[side] !== sign) set(side === 'left' ? { left: sign } : { right: sign });
+    }
+
+    const list = hands.map((h) => ({ side: h.side, features: h.seen.features, image: h.seen.image }));
+    if (get().mode === 'elements' && !this.control.armed) {
+      this.lab.handle(this.views, frame.time, this.point(hands, aspect, frame.time));
+      this.hold = this.lab.hold;
+      return;
+    }
+    // In front of the page, a pointing hand uses the page. In control of Windows, it moves the mouse.
+    if (!this.control.armed && this.point(hands, aspect, frame.time)) {
+      this.hold = { label: '', progress: 0 };
+      return;
+    }
+    const status = this.control.update(list, frame.time, aspect);
+    this.hold = { label: status.label, progress: status.progress };
+    if (get().status !== status.label) set({ status: status.label });
+  }
+
+  /** Lets a hand press buttons of the page. Returns true while it does. */
+  private point(hands: LiveHand[], aspect: number, time: number) {
+    if (get().compact) return false;
+    const lead = hands.find(
+      (h) => h.seen.features.point || (this.air.state.visible && h.seen.features.pinch < 0.5),
+    );
+    if (!lead) {
+      this.air.reset();
+      this.hover(null);
+      return false;
+    }
+    const target = this.air.update(lead.seen.features, lead.seen.image, aspect, time, (x, y) =>
+      this.under(x, y),
+    );
+    this.hover(this.air.state.visible ? this.air.state.target : null);
+    if (target) {
+      this.onEvent('press', lead.side);
+      if (target instanceof HTMLElement) target.click();
+      else this.lab.press(target);
+    }
+    return this.air.state.visible;
+  }
+
+  /** The control under a point of the window. Small ones attract the pointer from a little way off. */
+  private under(x: number, y: number): AirHit<HTMLElement | Part> | null {
+    const px = x * innerWidth;
+    const py = y * innerHeight;
+    for (const [dx, dy] of [
+      [0, 0],
+      [0, -14],
+      [0, 14],
+      [-14, 0],
+      [14, 0],
+      [0, -26],
+      [0, 26],
+    ] as const) {
+      const el = document.elementFromPoint(px + dx, py + dy)?.closest<HTMLElement>('[data-air]');
+      if (el && !(el as HTMLButtonElement).disabled)
+        return { target: el, dwell: Number(el.dataset.dwell ?? 0) };
+    }
+    const part = get().mode === 'elements' ? this.lab.pick(px, py, 18) : null;
+    return part && { target: part, dwell: 0 };
+  }
+
+  private hover(target: HTMLElement | Part | null) {
+    if (target === this.hovered) return;
+    if (this.hovered instanceof HTMLElement) this.hovered.removeAttribute('data-hover');
+    this.hovered = target;
+    const el = target instanceof HTMLElement ? target : null;
+    el?.setAttribute('data-hover', '');
+    if (el?.dataset.z) this.lab.aim(Number(el.dataset.z));
+    this.lab.highlight(target && !el ? (target as Part) : null);
+  }
+
+  private readonly frame = () => {
+    if (this.stopped) return;
+    requestAnimationFrame(this.frame);
+    const t = now();
+    const dt = clamp(t - this.last, 1, 100);
+    this.last = t;
+    const { stage, vision, views } = this;
+    const { settings, mode, camera } = get();
+
+    vision.prune(t);
+    const newest = vision.latest;
+    this.delay += ((newest ? t - newest.time : 0) - this.delay) * 0.05;
+    const at = t + DISPLAY_DELAY;
+    const actors: Actor[] = [];
+    for (const side of SIDES) {
+      const v = views[side];
+      const live = [...vision.hands.values()].find((h) => h.side === side) ?? null;
+      if (live?.id !== v.live?.id && live) v.rig.reset();
+      v.live = live;
+      if (live) this.follow(v, live, at, dt);
+      const f = v.features;
+      v.suit.update(
+        {
+          present: !!live,
+          worn: settings.worn && mode !== 'vision' && (mode !== 'elements' || !!useLab.getState().place),
+          open: !!f && f.open && mode !== 'elements',
+          facing: v.facing,
+          approach: live ? live.estimate.approach : 0,
+          curl: f ? (f.curl[1]! + f.curl[2]! + f.curl[3]! + f.curl[4]!) / 4 : 0,
+        },
+        dt,
+        (event) => this.onEvent(event, side),
+      );
+      v.fade = clamp(v.fade + (live ? dt / 130 : -dt / 220));
+      if (v.fade > 0) {
+        actors.push({
+          rig: v.rig,
+          assembly: v.suit.assembly * (0.55 + 0.45 * v.fade) * (v.fade > 0.02 ? 1 : 0),
+          power: v.suit.power,
+          shot: v.suit.shot,
+          image: live && mode === 'suit' ? live.seen.image : null,
+        });
+      }
+    }
+    stage.head = settings.parallax ? (vision.face?.head ?? null) : null;
+    this.lab.draw(dt, views);
+    stage.ground = mode !== 'elements' || !!useLab.getState().place;
+    stage.draw(t, dt, actors);
+    this.air.glide(at);
+    this.hud.draw(t, dt);
+    if (this.bar) this.bar.style.transform = `scaleX(${this.hold.progress.toFixed(3)})`;
+
+    if (this.control.armed) {
+      if (this.control.pointer.active) {
+        const p = this.control.pointer.read(at);
+        toHost({ type: 'move', x: p.x, y: p.y });
+      }
+      if (t - this.lastBeat > 150) {
+        this.lastBeat = t;
+        toHost({ type: 'beat', hands: vision.hands.size });
+      }
+    }
+    this.cost = now() - t;
+    vision.meters.render.push(this.cost, t);
+    const quality = this.pace.tick(t, camera === 'live' && document.visibilityState === 'visible');
+    if (quality !== null) stage.applyQuality(quality);
+  };
+
+  private follow(v: HandView, live: LiveHand, at: number, dt: number) {
+    const { seen } = live;
+    const { mode } = get();
+    // The vision view shows exactly what was measured, on the frame it was measured in.
+    const guess = Math.min(at, live.time + HORIZON);
+    this.ahead += (guess - live.time - this.ahead) * 0.05;
+    const time = mode === 'vision' ? live.time : guess;
+    const pose = live.estimate.read(time);
+    const elbow = this.vision.arm(v.side, time, this.elbow) ? this.elbow : null;
+    v.rig.update(pose, seen.shape, v.side === 'right' ? -1 : 1, elbow, dt, FIT);
+    const { joints } = v.rig.kin;
+    v.features = seen.features;
+    v.sign = seen.sign;
+    v.distance = Math.hypot(joints[27]!, joints[28]!, joints[29]!);
+    v.pinch = Math.max(0, dist3(joints, 4, joints, 8) - FINGERTIP);
+    const c = v.rig.lens;
+    const n = Math.hypot(c[0]!, c[1]!, c[2]!) || 1;
+    v.facing = -(v.rig.facing[0]! * c[0]! + v.rig.facing[1]! * c[1]! + v.rig.facing[2]! * c[2]!) / n;
+  }
+}

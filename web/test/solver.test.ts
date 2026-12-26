@@ -30,7 +30,9 @@ function recover(pixel: number, depth: number, frames: number) {
     const k = truth.position[2]! / pose.position[2]!;
     for (let i = 0; i < 63; i++) sum += (a[i]! - b[i]! * k) ** 2;
     off.push(Math.sqrt(sum / 21) * 1000);
-    bend.push(...[6, 7, 10, 11, 14, 15, 18, 19].map((i) => Math.abs(pose.angles[i]! - truth.angles[i]!) * DEG));
+    bend.push(
+      ...[6, 7, 10, 11, 14, 15, 18, 19].map((i) => Math.abs(pose.angles[i]! - truth.angles[i]!) * DEG),
+    );
   }
   const median = (v: number[]) => v.toSorted((x, y) => x - y)[v.length >> 1]!;
   return { joints: median(off), bend: median(bend) };
@@ -106,7 +108,8 @@ describe('real photographs', () => {
     for (let i = 0; i < 20; i++) pose = solver.solve({ rays: p.rays, world: p.world, chirality: 1 }, pose);
     expect(pose.error).toBeLessThan(5);
     expect(matFromQ(new Float64Array(9), pose.rotation)[8]).toBeLessThan(-0.8);
-    const bent = (finger: number) => (pose.angles[5 + finger * 4 + 1]! + pose.angles[5 + finger * 4 + 2]!) * DEG;
+    const bent = (finger: number) =>
+      (pose.angles[5 + finger * 4 + 1]! + pose.angles[5 + finger * 4 + 2]!) * DEG;
     expect(bent(0)).toBeLessThan(60);
     expect(bent(1)).toBeLessThan(60);
     expect(bent(2)).toBeGreaterThan(110);

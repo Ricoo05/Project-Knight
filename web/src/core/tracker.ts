@@ -49,7 +49,10 @@ const MEMORY = 200;
 /** Frames before a second hand is believed. */
 const PROOF = 3;
 
-const at = (d: Detection, i: number, aspect: number): [number, number] => [d.image[i * 3]! * aspect, d.image[i * 3 + 1]!];
+const at = (d: Detection, i: number, aspect: number): [number, number] => [
+  d.image[i * 3]! * aspect,
+  d.image[i * 3 + 1]!,
+];
 const gap = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
 
 export class HandTracker {
@@ -67,7 +70,13 @@ export class HandTracker {
     if (list.length === 2 && this.same(list[0]!, list[1]!, aspect)) {
       const [a, b] = list as [Detection, Detection];
       const owner = this.tracks[0];
-      const keep = owner ? (this.cost(owner, a, time, aspect) <= this.cost(owner, b, time, aspect) ? a : b) : a.score >= b.score ? a : b;
+      const keep = owner
+        ? this.cost(owner, a, time, aspect) <= this.cost(owner, b, time, aspect)
+          ? a
+          : b
+        : a.score >= b.score
+          ? a
+          : b;
       list = [keep];
     }
 
@@ -140,7 +149,8 @@ export class HandTracker {
       flip(a);
       return;
     }
-    const [strong, weak] = Math.abs(a.vote) + a.age * 0.02 >= Math.abs(b.vote) + b.age * 0.02 ? [a, b] : [b, a];
+    const [strong, weak] =
+      Math.abs(a.vote) + a.age * 0.02 >= Math.abs(b.vote) + b.age * 0.02 ? [a, b] : [b, a];
     if (a.side === b.side) weak.side = strong.side === 'right' ? 'left' : 'right';
   }
 
@@ -158,7 +168,12 @@ export class HandTracker {
       off += Math.hypot(p[0] + t.vx * dt - q[0], p[1] + t.vy * dt - q[1]) / PALM.length;
     }
     // Crossing hands can share a wrist position. The line of the knuckles still tells them apart.
-    const u = [at(t.detection, 5, aspect), at(t.detection, 17, aspect), at(d, 5, aspect), at(d, 17, aspect)] as const;
+    const u = [
+      at(t.detection, 5, aspect),
+      at(t.detection, 17, aspect),
+      at(d, 5, aspect),
+      at(d, 17, aspect),
+    ] as const;
     const turn = Math.hypot(u[0][0] - u[1][0] - u[2][0] + u[3][0], u[0][1] - u[1][1] - u[2][1] + u[3][1]);
     return off / t.span + Math.min(0.35, (turn / t.span) * 0.4) + (t.side === d.side ? 0 : 0.18);
   }
@@ -166,7 +181,8 @@ export class HandTracker {
   private assign(list: Detection[], time: number, aspect: number): (State | undefined)[] {
     const tracks = this.tracks;
     const NEW = 1.1;
-    const c = (t: State | undefined, d: Detection | undefined) => (t && d ? Math.min(NEW, this.cost(t, d, time, aspect)) : NEW);
+    const c = (t: State | undefined, d: Detection | undefined) =>
+      t && d ? Math.min(NEW, this.cost(t, d, time, aspect)) : NEW;
     const pick = (t: State | undefined, d: Detection) => (c(t, d) < NEW ? t : undefined);
     const [a, b] = list;
     const [u, v] = tracks;
@@ -178,7 +194,11 @@ export class HandTracker {
   /** One hand reported twice: the palms coincide and most joints match. */
   private same(a: Detection, b: Detection, aspect: number) {
     const span = Math.max(this.span(a, aspect), this.span(b, aspect));
-    if (gap(at(a, 0, aspect), at(b, 0, aspect)) > 0.34 * span || gap(at(a, 9, aspect), at(b, 9, aspect)) > 0.3 * span) return false;
+    if (
+      gap(at(a, 0, aspect), at(b, 0, aspect)) > 0.34 * span ||
+      gap(at(a, 9, aspect), at(b, 9, aspect)) > 0.3 * span
+    )
+      return false;
     let matches = 0;
     for (let i = 0; i < 21; i++) if (gap(at(a, i, aspect), at(b, i, aspect)) < 0.28 * span) matches++;
     return matches >= 14;

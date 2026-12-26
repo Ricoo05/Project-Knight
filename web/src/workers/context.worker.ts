@@ -27,7 +27,8 @@ let stamp = 0;
 const small = new OffscreenCanvas(64, 36);
 const pen = small.getContext('2d', { willReadFrequently: true, alpha: false })!;
 
-const post = (message: ContextResult | WorkerNotice, transfer: Transferable[] = []) => self.postMessage(message, { transfer });
+const post = (message: ContextResult | WorkerNotice, transfer: Transferable[] = []) =>
+  self.postMessage(message, { transfer });
 const DEG = 180 / Math.PI;
 
 function seeFace(frame: VideoFrame, time: number) {
@@ -74,7 +75,16 @@ function seeObjects(frame: VideoFrame, time: number) {
     const b = d.boundingBox;
     // The person in front of the camera is no news.
     if (!c || !b || c.categoryName === 'person') return [];
-    return [{ name: c.categoryName, score: c.score, x: 1 - (b.originX + b.width) / w, y: b.originY / h, w: b.width / w, h: b.height / h }];
+    return [
+      {
+        name: c.categoryName,
+        score: c.score,
+        x: 1 - (b.originX + b.width) / w,
+        y: b.originY / h,
+        w: b.width / w,
+        h: b.height / h,
+      },
+    ];
   });
   post({ type: 'objects', time, ms: now() - start, items });
 }
@@ -112,8 +122,18 @@ function seeLight(frame: VideoFrame, time: number) {
   });
 }
 
-const RUN: Record<Job, (frame: VideoFrame, time: number) => void> = { face: seeFace, body: seeBody, objects: seeObjects, light: seeLight };
-const loaded: Record<Job, () => boolean> = { face: () => !!face, body: () => !!body, objects: () => !!objects, light: () => true };
+const RUN: Record<Job, (frame: VideoFrame, time: number) => void> = {
+  face: seeFace,
+  body: seeBody,
+  objects: seeObjects,
+  light: seeLight,
+};
+const loaded: Record<Job, () => boolean> = {
+  face: () => !!face,
+  body: () => !!body,
+  objects: () => !!objects,
+  light: () => true,
+};
 
 function work({ data }: MessageEvent<{ frame: VideoFrame; time: number }>) {
   const { frame, time } = data;
@@ -145,9 +165,20 @@ async function load(base: string) {
     runningMode: 'VIDEO' as const,
   });
   frames?.postMessage('next');
-  face = await FaceLandmarker.createFromOptions(files, { ...options('face_landmarker.task'), numFaces: 1, outputFacialTransformationMatrixes: true });
-  body = await PoseLandmarker.createFromOptions(files, { ...options('pose_landmarker_lite.task'), minPoseDetectionConfidence: 0.55 });
-  objects = await ObjectDetector.createFromOptions(files, { ...options('efficientdet_lite0.tflite'), maxResults: 6, scoreThreshold: 0.45 });
+  face = await FaceLandmarker.createFromOptions(files, {
+    ...options('face_landmarker.task'),
+    numFaces: 1,
+    outputFacialTransformationMatrixes: true,
+  });
+  body = await PoseLandmarker.createFromOptions(files, {
+    ...options('pose_landmarker_lite.task'),
+    minPoseDetectionConfidence: 0.55,
+  });
+  objects = await ObjectDetector.createFromOptions(files, {
+    ...options('efficientdet_lite0.tflite'),
+    maxResults: 6,
+    scoreThreshold: 0.45,
+  });
   post({ type: 'ready', detail: 'CPU' });
 }
 

@@ -69,7 +69,11 @@ export function observe(pose: TruePose, r: Random, pixel = 0, depth = 0, shape?:
   for (let i = 0; i < 21; i++) {
     const p = [0, 1, 2].map((k) => j[i * 3 + k]! - pose.position[k]!);
     for (let k = 0; k < 3; k++)
-      world[i * 3 + k] = m[k * 3]! * p[0]! + m[k * 3 + 1]! * p[1]! + m[k * 3 + 2]! * p[2]! + depth * (k === 2 ? 1 : 0.4) * r.gauss();
+      world[i * 3 + k] =
+        m[k * 3]! * p[0]! +
+        m[k * 3 + 1]! * p[1]! +
+        m[k * 3 + 2]! * p[2]! +
+        depth * (k === 2 ? 1 : 0.4) * r.gauss();
   }
   return { rays, world, chirality: pose.chirality };
 }
@@ -80,7 +84,8 @@ export const POSES = (() => {
   const thumbOut = [-12, 2, 0, 8, 6];
   const straight = [0, 4, 8, 5];
   const folded = [0, 82, 100, 55];
-  const make = (thumb: number[], ...fingers: number[][]) => [...thumb, ...fingers.flat()].map((d) => (d * Math.PI) / 180);
+  const make = (thumb: number[], ...fingers: number[][]) =>
+    [...thumb, ...fingers.flat()].map((d) => (d * Math.PI) / 180);
   return {
     open: make(thumbOut, [6, 2, 5, 3], straight, [-4, 4, 8, 5], [-9, 4, 8, 5]),
     point: make(thumbIn, straight, folded, folded, folded),
@@ -91,8 +96,21 @@ export const POSES = (() => {
 })();
 
 /** A detection of a hand facing the camera, for the tracker and the gesture rules. */
-export function detect(side: Side, angles: number[], x: number, y: number, z = 0.5, aspect = 16 / 9, tan = 0.7): Detection {
-  const pose: TruePose = { position: [x * z, y * z, -z], turn: [0, Math.PI, 0], angles, chirality: side === 'right' ? -1 : 1 };
+export function detect(
+  side: Side,
+  angles: number[],
+  x: number,
+  y: number,
+  z = 0.5,
+  aspect = 16 / 9,
+  tan = 0.7,
+): Detection {
+  const pose: TruePose = {
+    position: [x * z, y * z, -z],
+    turn: [0, Math.PI, 0],
+    angles,
+    chirality: side === 'right' ? -1 : 1,
+  };
   const o = observe(pose, random(1));
   const image = new Float32Array(63);
   for (let i = 0; i < 21; i++) {

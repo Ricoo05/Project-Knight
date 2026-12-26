@@ -44,7 +44,13 @@ export class AirCursor<T> {
    * Handles one camera frame. `hit` finds what is under a point of the window (0..1 in both directions).
    * Returns the target to press, or null.
    */
-  update(f: HandFeatures, image: Float32Array, aspect: number, time: number, hit: (x: number, y: number) => AirHit<T> | null): T | null {
+  update(
+    f: HandFeatures,
+    image: Float32Array,
+    aspect: number,
+    time: number,
+    hit: (x: number, y: number) => AirHit<T> | null,
+  ): T | null {
     const s = this.state;
     if (f.tucked) {
       this.reset();

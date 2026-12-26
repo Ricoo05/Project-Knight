@@ -3,7 +3,7 @@
 
 export type Vec = Float64Array | Float32Array | number[];
 
-export const clamp = (v: number, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+export const clamp = (v: number, lo = 0, hi = 1) => (v < lo ? lo : Math.min(v, hi));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const smoothstep = (lo: number, hi: number, v: number) => {
   const t = clamp((v - lo) / (hi - lo));
@@ -130,7 +130,9 @@ export function matMul(out: Vec, oo: number, a: Vec, ao: number, b: Vec, bo: num
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
       out[oo + r * 3 + c] =
-        a[ao + r * 3]! * b[bo + c]! + a[ao + r * 3 + 1]! * b[bo + 3 + c]! + a[ao + r * 3 + 2]! * b[bo + 6 + c]!;
+        a[ao + r * 3]! * b[bo + c]! +
+        a[ao + r * 3 + 1]! * b[bo + 3 + c]! +
+        a[ao + r * 3 + 2]! * b[bo + 6 + c]!;
     }
   }
 }
