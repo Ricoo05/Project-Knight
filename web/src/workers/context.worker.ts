@@ -177,7 +177,7 @@ async function load(base: string) {
   objects = await ObjectDetector.createFromOptions(files, {
     ...options('efficientdet_lite0.tflite'),
     maxResults: 6,
-    scoreThreshold: 0.45,
+    scoreThreshold: 0.55,
   });
   post({ type: 'ready', detail: 'CPU' });
 }

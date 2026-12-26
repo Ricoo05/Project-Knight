@@ -407,7 +407,18 @@ export class Sound {
     this.analyser = c.createAnalyser();
     this.analyser.fftSize = 512;
     this.analyser.smoothingTimeConstant = 0.6;
-    this.speech.connect(this.analyser);
+    // The speaker sounds close and clear, in a small hard room, like a voice that belongs to the machine.
+    const low = c.createBiquadFilter();
+    low.type = 'highpass';
+    low.frequency.value = 95;
+    const clear = c.createBiquadFilter();
+    clear.type = 'peaking';
+    clear.frequency.value = 2900;
+    clear.Q.value = 0.8;
+    clear.gain.value = 3.5;
+    this.speech.connect(low);
+    low.connect(clear);
+    clear.connect(this.analyser);
     this.analyser.connect(end);
     this.effects.connect(end);
 
@@ -428,6 +439,10 @@ export class Sound {
     this.effects.connect(room);
     room.connect(wet);
     wet.connect(end);
+    const near = c.createGain();
+    near.gain.value = 0.32;
+    clear.connect(near);
+    near.connect(room);
     this.volume = this.level;
   }
 

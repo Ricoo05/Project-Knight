@@ -5,6 +5,20 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { TYPES } from './tools/serve.ts';
 
+// The page needs nothing from outside, so nothing from outside is allowed.
+const POLICY = [
+  "default-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self' blob:",
+  "connect-src 'self' blob: data:",
+  "img-src 'self' data: blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "media-src 'self' blob:",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
 const app = fileURLToPath(new URL('../app', import.meta.url));
 
 // The desktop host serves ../app as is. Large static files (models, wasm, the gauntlet) live in
@@ -16,6 +30,17 @@ export default defineConfig(({ command }) => {
     publicDir: false,
     plugins: [
       react(),
+      {
+        name: 'content-security-policy',
+        apply: 'build',
+        transformIndexHtml: () => [
+          {
+            tag: 'meta',
+            attrs: { 'http-equiv': 'Content-Security-Policy', content: POLICY },
+            injectTo: 'head-prepend',
+          },
+        ],
+      },
       {
         name: 'serve-static-assets',
         configureServer(server) {

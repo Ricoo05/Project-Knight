@@ -63,6 +63,8 @@ export class Knight {
   /** Milliseconds of work per picture. */
   cost = 0;
   onEvent: (event: KnightEvent, side: Side | null) => void = () => undefined;
+  /** After every picture. */
+  onDraw: () => void = () => undefined;
   /** Elements that move with every picture, set by the interface while they exist. */
   wave: HTMLCanvasElement | null = null;
   bar: HTMLElement | null = null;
@@ -110,6 +112,11 @@ export class Knight {
     this.resize();
   }
 
+  /** Everything the interface knows, for tests and measurements. */
+  get state() {
+    return get();
+  }
+
   async load() {
     const base = new URL('.', document.baseURI).href;
     const { finish } = get().settings;
@@ -143,6 +150,18 @@ export class Knight {
   async start() {
     const { camera, view } = get().settings;
     await this.vision.start(camera || undefined, view || undefined);
+  }
+
+  /** Opens or closes the camera. Closed, no picture is kept. */
+  async look(on: boolean) {
+    if (on) {
+      await this.start();
+      return;
+    }
+    this.arm(false, 'camera');
+    this.vision.stop();
+    this.stage.dropFrame();
+    set({ left: null, right: null });
   }
 
   stop() {
@@ -345,16 +364,15 @@ export class Knight {
     this.hud.draw(t, dt);
     if (this.bar) this.bar.style.transform = `scaleX(${this.hold.progress.toFixed(3)})`;
 
-    if (this.control.armed) {
-      if (this.control.pointer.active) {
-        const p = this.control.pointer.read(at);
-        toHost({ type: 'move', x: p.x, y: p.y });
-      }
-      if (t - this.lastBeat > 150) {
-        this.lastBeat = t;
-        toHost({ type: 'beat', hands: vision.hands.size });
-      }
+    if (this.control.armed && this.control.pointer.active) {
+      const { x, y } = this.control.pointer.read(at);
+      toHost({ type: 'move', x, y, grip: this.control.grip, hold: this.hold.progress });
     }
+    if (hosted && t - this.lastBeat > 150) {
+      this.lastBeat = t;
+      toHost({ type: 'beat', hands: vision.hands.size });
+    }
+    this.onDraw();
     this.cost = now() - t;
     vision.meters.render.push(this.cost, t);
     const quality = this.pace.tick(t, camera === 'live' && document.visibilityState === 'visible');

@@ -1,8 +1,10 @@
 import { createRoot } from 'react-dom/client';
 import { Knight } from './app/knight.ts';
 import { Sound } from './app/sound.ts';
-import { get, useKnight } from './app/store.ts';
+import { get, set, useKnight } from './app/store.ts';
+import { VoiceLink } from './app/voice.ts';
 import { hosted, toHost } from './host/bridge.ts';
+import { useLab } from './lab/lab.ts';
 import { App } from './ui/App.tsx';
 import './ui/style.css';
 
@@ -11,6 +13,7 @@ const knight = new Knight(
   document.querySelector<HTMLCanvasElement>('.instruments')!,
 );
 const sound = new Sound();
+new VoiceLink(knight, sound);
 
 const apply = () => {
   const { sound: on, volume } = get().settings;
@@ -30,6 +33,18 @@ knight.onEvent = (event) => {
   if (event === 'fire') knight.hud.shots++;
   sound.play(event);
 };
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || (e.target as HTMLElement).closest('input, select')) return;
+  if (e.key === 'F11') toHost({ type: 'window', op: 'immersive' });
+  else if (e.key === 'Escape') {
+    if (get().panel) set({ panel: null });
+    else if (get().mode === 'elements' && useLab.getState().place) knight.lab.back();
+    else if (get().immersive) toHost({ type: 'window', op: 'immersive' });
+  } else if (e.key === ' ' && !(e.target as HTMLElement).closest('button')) toHost({ type: 'listen' });
+  else return;
+  e.preventDefault();
+});
 
 addEventListener('error', (e) =>
   toHost({ type: 'report', text: `${e.message} (${e.filename}:${e.lineno})` }),

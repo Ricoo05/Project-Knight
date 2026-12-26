@@ -5,12 +5,17 @@ export class Meter {
   private next = 0;
   private count = 0;
 
-  constructor(size = 90) {
+  /** The first runs of a network prepare it and say nothing about its speed. */
+  private warm: number;
+
+  constructor(size = 90, warm = 0) {
+    this.warm = warm;
     this.values = new Float32Array(size);
     this.times = new Float64Array(size);
   }
 
   push(value: number, time: number) {
+    if (this.warm-- > 0) return;
     this.values[this.next] = value;
     this.times[this.next] = time;
     this.next = (this.next + 1) % this.values.length;

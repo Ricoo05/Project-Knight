@@ -19,6 +19,8 @@ export interface HandFeatures {
   fist: boolean;
   /** A fist with the fingertips well inside the palm. Never confused with a pinch. */
   tucked: boolean;
+  /** Stretched away from the palm. */
+  thumb: boolean;
 }
 
 /** Bend at joint b, in degrees. 180 is straight. */
@@ -71,8 +73,12 @@ export function features(world: Vec, image: Vec, aspect: number): HandFeatures {
     open: i && m && r && l,
     fist,
     tucked: fist && ratio(8, 0) < 0.86,
+    thumb: curl[0]! < 0.42 && ratio(4, 17) > ratio(2, 17) * 1.08,
   };
 }
+
+/** How many fingers somebody holds up. */
+export const fingers = (f: HandFeatures) => f.extended.filter(Boolean).length + (f.thumb ? 1 : 0);
 
 export const touching = (f: HandFeatures) => f.pinch <= 0.32;
 export const released = (f: HandFeatures) => f.pinch >= 0.48;

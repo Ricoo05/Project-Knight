@@ -5,7 +5,7 @@ import { hosted, toHost } from '../host/bridge.ts';
 import { useLab } from '../lab/lab.ts';
 import { FINISH_NAMES, FINISHES } from '../render/finishes.ts';
 import { Guide } from './Guide.tsx';
-import { Book, Full, Gear, Helm, Keys, Mic, MicOff, Mini, Swap } from './icons.tsx';
+import { Book, Camera, CameraOff, Full, Gear, Helm, Keys, Mic, MicOff, Mini, Swap } from './icons.tsx';
 import { LabView } from './Lab.tsx';
 import { Pipeline } from './Pipeline.tsx';
 import { SettingsPanel } from './Settings.tsx';
@@ -30,6 +30,7 @@ export function App({ knight }: { knight: Knight }) {
           {mode === 'elements' && <LabView />}
           <Control />
           <Prompt />
+          <Dark />
           <Speech />
           {panel === 'settings' && <SettingsPanel />}
           {panel === 'help' && <Guide />}
@@ -54,6 +55,8 @@ function Top() {
   const panel = useKnight((s) => s.panel);
   const voice = useKnight((s) => s.voice);
   const speaking = useKnight((s) => s.settings.voice);
+  const camera = useKnight((s) => s.camera);
+  const app = useApp();
   const bar = useRef<HTMLElement>(null);
   const line = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -94,6 +97,15 @@ function Top() {
             onClick={() => change({ voice: !speaking })}
           >
             {speaking ? <Mic /> : <MicOff />}
+          </Tool>
+        )}
+        {(camera === 'live' || camera === 'off') && (
+          <Tool
+            label={camera === 'live' ? 'Turn the camera off' : 'Turn the camera on'}
+            pressed={camera === 'live'}
+            onClick={() => void app.look(camera !== 'live')}
+          >
+            {camera === 'live' ? <Camera /> : <CameraOff />}
           </Tool>
         )}
         <Tool
@@ -222,6 +234,25 @@ function Prompt() {
   );
 }
 
+/** The camera was switched off on purpose. */
+function Dark() {
+  const camera = useKnight((s) => s.camera);
+  const ready = useKnight((s) => s.boot.vision === 'done');
+  const mode = useKnight((s) => s.mode);
+  const panel = useKnight((s) => s.panel);
+  const app = useApp();
+  if (camera !== 'off' || !ready || panel || mode === 'elements') return null;
+  return (
+    <div className="prompt dark">
+      <h1>The camera is off</h1>
+      <p>Knight sees nothing until you turn it on.</p>
+      <button type="button" className="button main" onClick={() => void app.look(true)}>
+        Turn it on
+      </button>
+    </div>
+  );
+}
+
 function Speech() {
   const captions = useKnight((s) => s.captions);
   const voice = useKnight((s) => s.voice);
@@ -279,7 +310,13 @@ const STEPS: Record<Progress, string> = {
 function Boot() {
   const boot = useKnight((s) => s.boot);
   const camera = useKnight((s) => s.camera);
-  const done = boot.vision === 'done' && boot.armour === 'done' && (camera === 'live' || camera === 'failed');
+  const [started, setStarted] = useState(false);
+  const done =
+    started ||
+    (boot.vision === 'done' && boot.armour === 'done' && (camera === 'live' || camera === 'failed'));
+  useEffect(() => {
+    if (done) setStarted(true);
+  }, [done]);
   return (
     <div className={`boot ${done ? 'done' : ''}`} aria-hidden={done}>
       <Helm />
@@ -293,6 +330,11 @@ function Boot() {
         <li data-state={camera === 'live' ? 'done' : 'busy'}>
           Camera <span>{camera === 'live' ? 'Ready' : 'Starting'}</span>
         </li>
+        {boot.voice !== 'waiting' && (
+          <li data-state={boot.voice}>
+            Voice <span>{STEPS[boot.voice]}</span>
+          </li>
+        )}
       </ul>
     </div>
   );

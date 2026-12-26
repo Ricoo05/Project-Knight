@@ -56,7 +56,7 @@ export class Vision {
   objects: ObjectsSeen | null = null;
   light: LightSeen | null = null;
   /** Milliseconds per run of every stage. `capture` holds the time between frames. */
-  readonly meters = Object.fromEntries(STAGES.map((s) => [s, new Meter()])) as Record<StageName, Meter>;
+  readonly meters = Object.fromEntries(STAGES.map((s) => [s, new Meter(90, 3)])) as Record<StageName, Meter>;
   missed = 0;
   frames = 0;
 

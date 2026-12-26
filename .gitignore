@@ -14,3 +14,6 @@ __pycache__/
 # Settings, keys and logs stay on this computer
 .env*
 *.log
+
+# Personal test scripts
+/web/tools/_*

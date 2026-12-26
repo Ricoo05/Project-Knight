@@ -25,6 +25,8 @@ export interface Settings {
   /** Horizontal field of view in degrees, 0 for automatic. */
   view: number;
   introduced: boolean;
+  /** What Knight calls you, if you told it. */
+  address: string;
 }
 
 export const DEFAULTS: Settings = {
@@ -39,6 +41,7 @@ export const DEFAULTS: Settings = {
   camera: '',
   view: 0,
   introduced: false,
+  address: '',
 };
 
 export interface Caption {
@@ -70,6 +73,7 @@ export interface Interface {
   notice: string;
   /** An OpenAI key is stored in Windows. */
   key: boolean;
+  power: { percent: number; charging: boolean } | null;
   settings: Settings;
 }
 
@@ -108,6 +112,7 @@ export const useKnight = create<Interface>()(() => ({
   captions: [],
   notice: '',
   key: false,
+  power: null,
   settings: load(),
 }));
 
@@ -124,14 +129,19 @@ export function change(settings: Partial<Settings>) {
 }
 
 let captionId = 0;
+let captionTimer = 0;
 /** Shows what was said. A running transcript replaces itself until it is final. */
 export function caption(who: Caption['who'], text: string, final = true) {
   set((s) => {
     const last = s.captions.at(-1);
     if (last && last.who === who && !last.final)
       return { captions: [...s.captions.slice(0, -1), { ...last, text, final }] };
-    return { captions: [...s.captions, { id: ++captionId, who, text, final }].slice(-3) };
+    // A new question replaces the last answer.
+    const kept = who === 'you' ? [] : s.captions.filter((c) => c.who === 'you');
+    return { captions: [...kept, { id: ++captionId, who, text, final }] };
   });
+  clearTimeout(captionTimer);
+  captionTimer = window.setTimeout(() => set({ captions: [] }), 5000 + text.length * 55);
 }
 
 let noticeTimer = 0;

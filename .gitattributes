@@ -1,9 +1,19 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
+*.dll binary
 *.glb binary
-*.wasm binary
+*.gz binary
+*.hdr binary
+*.ico binary
+*.jpg binary
+*.png binary
 *.task binary
 *.tflite binary
+*.ttf binary
+*.wasm binary
+*.woff2 binary
 app/build/** linguist-generated
 app/index.html linguist-generated
+app/static/vision/** linguist-vendored
+vendor/** linguist-vendored
 web/src/ui/face-lines.ts linguist-generated

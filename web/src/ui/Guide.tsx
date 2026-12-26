@@ -37,6 +37,9 @@ const PHRASES: [string, string][] = [
   ['“Volume up”, “Pause”', 'Music and sound.'],
   ['“Show me gold”', 'Opens an element in the lab.'],
   ['“What do you see?”', 'Knight describes what the camera shows.'],
+  ['“How many fingers?”', 'Counts them.'],
+  ['“Dictate in Hindi”', 'Or Gujarati. Needs an OpenAI key, see Settings.'],
+  ['“Camera off”', 'Closes the camera. “Camera on” opens it.'],
   ['“Go to sleep”', 'Stops listening until you press the microphone.'],
 ];
 

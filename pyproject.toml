@@ -1,0 +1,41 @@
+[project]
+name = "project-knight"
+version = "2.0.0"
+description = "Hand tracking, armour and voice control for Windows, on your own computer"
+requires-python = ">=3.12"
+dependencies = ["numpy", "onnx-asr", "onnxruntime", "pythonnet"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RET", "RUF", "PTH", "N"]
+ignore = [
+    "E501",   # the formatter wraps code; long patterns and tables read better in one line
+    "RUF001", # phonetic letters and typographic marks are meant
+    "RUF002",
+    "RUF003",
+    "N802",   # names that Windows and .NET prescribe
+    "N803",
+    "N806",
+    "N812",
+    "N813",
+    "N818",
+]
+
+[tool.ruff.format]
+skip-magic-trailing-comma = false
+
+[tool.pyright]
+include = ["knight", "tools"]
+pythonVersion = "3.12"
+pythonPlatform = "Windows"
+typeCheckingMode = "standard"
+# .NET and onnx-asr come without types.
+reportMissingImports = false
+reportMissingModuleSource = false
+reportAttributeAccessIssue = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

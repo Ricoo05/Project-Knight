@@ -75,6 +75,7 @@ const BASE: HandFeatures = {
   open: false,
   fist: false,
   tucked: false,
+  thumb: false,
 };
 const FIST: HandFeatures = {
   ...BASE,

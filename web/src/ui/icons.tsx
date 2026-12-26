@@ -41,6 +41,13 @@ export const Mic = icon(
 export const MicOff = icon(
   <path d="M9 9V6a3 3 0 0 1 6 0v5M5.5 11.5a6.5 6.5 0 0 0 10.5 5M18.5 11.5c0 .7-.1 1.3-.3 1.9M12 18v3M4 3.5l16 17" />,
 );
+export const Camera = icon(
+  <>
+    <rect x="2.5" y="6.5" width="13" height="11" />
+    <path d="m15.5 10.5 6-3v9l-6-3" />
+  </>,
+);
+export const CameraOff = icon(<path d="M6 6.5h9.5v7M15.5 10.5l6-3v9l-3-1.5M13 17.5H2.5v-11M4 3.5l16 17" />);
 export const Close = icon(<path d="m5.5 5.5 13 13m0-13-13 13" />);
 export const Mini = icon(
   <>

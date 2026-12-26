@@ -10,6 +10,7 @@
 // pointing pose first, and anything ambiguous pauses.
 
 import { Approach, type HandFeatures, Hold, released, touching } from './gestures.ts';
+import { clamp } from './math.ts';
 import { Pointer } from './pointer.ts';
 import type { Side } from './tracker.ts';
 
@@ -41,6 +42,8 @@ export class DesktopControl {
   armed = false;
   /** The small window is showing: an open palm brings the full one back. */
   compact = false;
+  /** 0 with open fingers to 1 when they touch, for the ring around the pointer. */
+  grip = 0;
   private readonly send: (action: DesktopAction) => void;
   private readonly hold = new Hold();
   private readonly approach = new Approach();
@@ -162,6 +165,7 @@ export class DesktopControl {
     const { features: f, image } = hand;
     const status = (label: string): ControlStatus => ({ label, progress: this.hold.progress });
     const closing = this.approach.hold(f.pinch, time);
+    this.grip = this.press ? 1 : clamp((0.85 - f.pinch) / 0.53);
     if (time < this.quiet) return status('Ready');
 
     const at = this.pointer.aim(image, aspect);

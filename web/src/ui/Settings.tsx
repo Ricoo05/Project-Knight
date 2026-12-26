@@ -34,6 +34,38 @@ function Switch({
   );
 }
 
+function Text({
+  name,
+  note,
+  value,
+  placeholder,
+  onChange,
+}: {
+  name: string;
+  note?: string;
+  value: string;
+  placeholder: string;
+  onChange: (v: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="row">
+      <label htmlFor={id}>{name}</label>
+      <input
+        id={id}
+        type="text"
+        maxLength={24}
+        spellCheck={false}
+        placeholder={placeholder}
+        defaultValue={value}
+        onBlur={(e) => onChange(e.target.value.trim())}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      {note && <small>{note}</small>}
+    </div>
+  );
+}
+
 function Range({
   name,
   note,
@@ -118,7 +150,7 @@ export function SettingsPanel() {
         <Group>
           <Switch
             name="Listen for “Knight”"
-            note="Speech is understood on this computer."
+            note="Speech is understood on this computer. Press Space to skip the name."
             on={s.voice}
             onChange={(on) => change({ voice: on })}
           />
@@ -133,6 +165,14 @@ export function SettingsPanel() {
             onChange={(volume) => change({ volume })}
           />
           {hosted && voice !== 'absent' && (
+            <Text
+              name="Knight calls me"
+              placeholder="Nothing"
+              value={s.address}
+              onChange={(address) => change({ address })}
+            />
+          )}
+          {hosted && voice !== 'absent' && (
             <div className="row">
               <span>OpenAI key</span>
               <button
@@ -145,8 +185,8 @@ export function SettingsPanel() {
               </button>
               <small>
                 {key
-                  ? 'Stored in Windows Credential Manager. Used for Hindi and Gujarati dictation and for requests Knight does not understand by itself. Only then is what you said sent to OpenAI.'
-                  : 'Optional. Adds dictation in Hindi and Gujarati, and free-form requests. Without it, nothing you say leaves this computer.'}
+                  ? 'Kept in Windows Credential Manager. What you say goes to OpenAI only while you dictate in Hindi or Gujarati, and when you call Knight and it does not understand.'
+                  : 'Optional. Adds Hindi and Gujarati, and requests in your own words. Without it, nothing you say leaves this computer.'}
               </small>
             </div>
           )}

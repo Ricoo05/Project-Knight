@@ -4,28 +4,40 @@
 export type ToHost =
   | { type: 'ready' }
   | { type: 'beat'; hands: number }
-  | { type: 'move'; x: number; y: number }
+  /** Both 0 to 1 across the main screen. `grip` is how far a click is, `hold` how far a held pose. */
+  | { type: 'move'; x: number; y: number; grip: number; hold: number }
   | { type: 'click' | 'right' | 'down' | 'up' | 'keyboard' }
   | { type: 'scroll' | 'zoom'; step: number }
   | { type: 'arm'; on: boolean; why: string }
   | { type: 'window'; op: 'mini' | 'studio' | 'side' | 'immersive' | 'minimize' | 'close' }
+  /** 16 kHz, 16 bit, one channel. */
   | { type: 'audio'; pcm: string }
-  | { type: 'listen'; on: boolean; push?: boolean }
+  /** The next sentence is for Knight, even without its name. */
+  | { type: 'listen' }
   | { type: 'say'; text: string }
-  | { type: 'hush' }
-  | { type: 'command'; name: string; value?: string | number }
+  | { type: 'said'; id: number }
+  | { type: 'setting'; name: string; value: string | boolean }
+  | {
+      type: 'scene';
+      live: boolean;
+      face: boolean;
+      hands: { side: string; sign: string; fingers: number; distance: number }[];
+      objects: string[];
+      fps: number;
+      inference: number;
+    }
   | { type: 'key'; action: 'set' | 'clear' }
   | { type: 'report'; text: string };
 
 export type FromHost =
-  | { type: 'hello'; version: string; voice: boolean; key: boolean; reply?: boolean }
+  | { type: 'hello'; version: string; voice: boolean; key: boolean }
   | { type: 'armed'; on: boolean; why: string }
   | { type: 'window'; compact: boolean; immersive: boolean }
-  | { type: 'voice'; state: string; detail?: string }
-  | { type: 'heard'; text: string; final: boolean }
-  | { type: 'reply'; text: string; id: number }
-  | { type: 'speech'; id: number; wav: string; last: boolean }
-  | { type: 'do'; name: string; value?: string }
+  | { type: 'voice'; state: string }
+  | { type: 'caption'; who: 'you' | 'knight'; text: string; final: boolean }
+  | { type: 'speech'; id: number; pcm: string; rate: number; last: boolean }
+  | { type: 'hush' }
+  | { type: 'do'; name: string; value: string; count?: number }
   | { type: 'power'; percent: number; charging: boolean }
   | { type: 'key'; present: boolean };
 
