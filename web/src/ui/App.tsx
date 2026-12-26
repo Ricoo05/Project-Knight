@@ -1,4 +1,13 @@
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Knight } from '../app/knight.ts';
 import { change, type Progress, set, useKnight } from '../app/store.ts';
 import { hosted, toHost } from '../host/bridge.ts';
@@ -9,7 +18,7 @@ import { arrange, buttons, type ToolName } from '../visor/layout.ts';
 import { Explain } from './Explain.tsx';
 import { Guide } from './Guide.tsx';
 import { Full, Helm, Keys, Swap } from './icons.tsx';
-import { LabView } from './Lab.tsx';
+import { Detail, LabView, Table } from './Lab.tsx';
 import { Pipeline } from './Pipeline.tsx';
 import { SettingsPanel } from './Settings.tsx';
 
@@ -40,6 +49,7 @@ export function App({ knight }: { knight: Knight }) {
           <Trouble />
         </>
       )}
+      <Rehearsal />
       <Boot />
     </Context>
   );
@@ -281,6 +291,25 @@ const STEPS: Record<Progress, string> = {
   done: 'Ready',
   failed: 'Failed',
 };
+
+/**
+ * The large parts of the interface, drawn once behind the loading screen. The browser has then seen their letters,
+ * pictures and code, and opening them later costs no picture.
+ */
+function Rehearsal() {
+  const loading = useKnight((s) => s.boot.vision !== 'done' || s.boot.armour !== 'done');
+  // The loading screen itself comes first.
+  const second = useDeferredValue(true, false);
+  if (!loading || !second) return null;
+  return (
+    <div aria-hidden="true">
+      <Table />
+      <Detail place={{ z: 26, kind: 'atom', index: 0 }} />
+      <Pipeline />
+      <Guide />
+    </div>
+  );
+}
 
 function Boot() {
   const app = useApp();

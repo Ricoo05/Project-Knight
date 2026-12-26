@@ -328,20 +328,30 @@ export function dice(seed: number) {
 }
 
 function laguerre(k: number, a: number, x: number) {
+  if (k === 0) return 1;
   let p = 1;
   let q = 1 + a - x;
-  if (k === 0) return p;
-  for (let j = 2; j <= k; j++) [p, q] = [q, ((2 * j - 1 + a - x) * q - (j - 1 + a) * p) / j];
+  for (let j = 2; j <= k; j++) {
+    const next = ((2 * j - 1 + a - x) * q - (j - 1 + a) * p) / j;
+    p = q;
+    q = next;
+  }
   return q;
 }
 
-const legendre = (l: number, c: number) => [1, c, (3 * c * c - 1) / 2, (c * (5 * c * c - 3)) / 2][l]!;
+function legendre(l: number, c: number) {
+  if (l === 0) return 1;
+  if (l === 1) return c;
+  return l === 2 ? (3 * c * c - 1) / 2 : (c * (5 * c * c - 3)) / 2;
+}
 
 /**
  * Points spread like the electron of a hydrogen-like orbital with m = 0: distance after R² r², direction after Y².
- * The fourth number is the sign of the wave. The size is scaled to about 1.
+ * They go into `at`, and the sign of the wave at each of them into `sign`. All of them together take longer than one
+ * picture lasts, so this returns a function that works out the next few and says how many there are. Their order is
+ * random: every part of the cloud has the shape of the whole.
  */
-export function orbital({ n, l }: Subshell, count: number) {
+export function orbital({ n, l }: Subshell, size: number, at: Float32Array, sign: Float32Array) {
   const random = dice(132 + n * 7 + l);
   const steps = 2048;
   const reach = 6 * n + 9;
@@ -350,9 +360,10 @@ export function orbital({ n, l }: Subshell, count: number) {
     const rho = (i * reach) / steps;
     sum[i] = sum[i - 1]! + Math.exp(-rho) * rho ** (2 * l + 2) * laguerre(n - l - 1, 2 * l + 1, rho) ** 2;
   }
-  const out = new Float32Array(count * 4);
-  for (let i = 0; i < count; i++) {
-    const want = random() * sum[steps - 1]!;
+  const all = sum[steps - 1]!;
+  let ready = 0;
+  const point = (i: number) => {
+    const want = random() * all;
     let low = 0;
     let high = steps - 1;
     while (high - low > 1) {
@@ -362,32 +373,36 @@ export function orbital({ n, l }: Subshell, count: number) {
     }
     const rho = ((high - random()) * reach) / steps;
     let c: number;
-    do c = 2 * random() - 1;
-    while (random() > legendre(l, c) ** 2);
-    const r = (1.1 * rho) / (4 * n + 3);
+    let y: number;
+    do {
+      c = 2 * random() - 1;
+      y = legendre(l, c);
+    } while (random() > y * y);
+    const r = (size * 1.1 * rho) / (4 * n + 3);
     const a = 2 * Math.PI * random();
     const flat = r * Math.sqrt(1 - c * c);
-    out.set(
-      [
-        flat * Math.cos(a),
-        r * c,
-        flat * Math.sin(a),
-        legendre(l, c) * laguerre(n - l - 1, 2 * l + 1, rho) > 0 ? 1 : -1,
-      ],
-      i * 4,
-    );
-  }
-  return out;
+    at[i * 3] = flat * Math.cos(a);
+    at[i * 3 + 1] = r * c;
+    at[i * 3 + 2] = flat * Math.sin(a);
+    sign[i] = y * laguerre(n - l - 1, 2 * l + 1, rho) > 0 ? 1 : -1;
+  };
+  return (some: number) => {
+    const end = Math.min(sign.length, ready + some);
+    while (ready < end) point(ready++);
+    return ready;
+  };
 }
+
+/** The places where balls of the same size can lie as close as possible, from the middle outwards. */
+const PLACES: V3[] = [];
+for (let x = -7; x <= 7; x++)
+  for (let y = -7; y <= 7; y++)
+    for (let z = -7; z <= 7; z++) if ((x + y + z) % 2 === 0) PLACES.push([x, y, z]);
+PLACES.sort((a, b) => a[0] ** 2 + a[1] ** 2 + a[2] ** 2 - b[0] ** 2 - b[1] ** 2 - b[2] ** 2);
 
 /** Close-packed balls of radius 1 around the origin. */
 export function pack(count: number): V3[] {
-  const all: V3[] = [];
-  for (let x = -7; x <= 7; x++)
-    for (let y = -7; y <= 7; y++)
-      for (let z = -7; z <= 7; z++) if ((x + y + z) % 2 === 0) all.push([x, y, z]);
-  all.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-  const some = all.slice(0, count);
+  const some = PLACES.slice(0, count);
   const centre = some.reduce<V3>(
     (s, p) => [s[0] + p[0] / count, s[1] + p[1] / count, s[2] + p[2] / count],
     [0, 0, 0],

@@ -5,7 +5,6 @@ With `--prepare` it records the fixed lines instead, prints its progress, and en
 
 from __future__ import annotations
 
-import ctypes
 import queue
 import sys
 import threading
@@ -126,8 +125,6 @@ def main() -> None:
     if "--prepare" in sys.argv:
         prepare(models, store)
         return
-    # Below normal priority: a picture that stutters is worse than an answer that is a little late.
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
     Process(models, store).run()
 
 

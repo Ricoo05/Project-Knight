@@ -63,7 +63,9 @@ The Vision view shows the measured points on the picture in which they were meas
 - All shaders are compiled behind the loading screen. The first use of a view is as smooth as the hundredth.
 - The helmet is drawn in about five calls. Every line, arc, pane and letter is an instance in one buffer ([`pen.ts`](../web/src/visor/pen.ts)).
 - If pictures still come late, [`pace.ts`](../web/src/app/pace.ts) lowers the resolution of the 3D part in small steps and raises it again later.
+- What draws, sees and moves the pointer runs one step above the priority of other programs, and of the voice. With other programs keeping the processor busy, 11 of 1,790 pictures came late at normal priority and none of 1,800 this way.
 - The voice runs in a process of its own, and its threads sleep while they wait.
+- The microphone opens behind the loading screen as well. To cancel the echo, Windows connects the loudspeaker anew, and that stops the picture for 0.1 to 0.2 s. Only switching the microphone back on by hand still costs this one picture.
 
 **The window has a see-through background on purpose.** Nothing shines through, the page covers all of it. But Windows sends a solid browser view straight to the display, and then every reading from the graphics card has to wait for the display. Finding a hand takes 166 ms that way instead of 21. The picture still runs at 60, so this is easy to miss. Measure on the real display after changing anything about the window.
 

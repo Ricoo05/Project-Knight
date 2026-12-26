@@ -169,17 +169,10 @@ class Scene {
     return mesh;
   }
 
-  /** A cloud of points in one or two colours. */
-  cloud(points: Float32Array, size: number, strength: number, plus = ICE, minus = WARM) {
-    const n = points.length / 4;
-    const xyz = new Float32Array(n * 3);
-    const sign = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      xyz.set(points.subarray(i * 4, i * 4 + 3), i * 3);
-      sign[i] = points[i * 4 + 3]!;
-    }
+  /** A cloud of points. Those with a negative sign get the second colour. */
+  cloud(at: Float32Array, sign: Float32Array, size: number, strength: number, plus = ICE, minus = WARM) {
     const g = this.keep(new BufferGeometry());
-    g.setAttribute('position', new BufferAttribute(xyz, 3));
+    g.setAttribute('position', new BufferAttribute(at, 3));
     g.setAttribute('sign', new BufferAttribute(sign, 1));
     const m = this.keep(
       additive(
@@ -358,13 +351,31 @@ function nucleusScene(e: Element) {
   return s;
 }
 
+/** Points in the cloud of an orbital. */
+const CLOUD = 52000;
+
 function orbitalScene(e: Element, index: number) {
   const s = new Scene();
   const list = subshells(e);
   const sub = list[clamp(index, 0, list.length - 1)]!;
-  const points = orbital(sub, 52000);
-  for (let i = 0; i < points.length; i++) if (i % 4 !== 3) points[i]! *= SIZE;
-  s.cloud(points, 0.0011, 0.62);
+  const at = new Float32Array(CLOUD * 3);
+  const sign = new Float32Array(CLOUD);
+  const more = orbital(sub, SIZE, at, sign);
+  const { geometry } = s.cloud(at, sign, 0.0011, 0.62);
+  let ready = 0;
+  const grow = () => {
+    if (ready === CLOUD) return;
+    const from = ready;
+    ready = more(CLOUD / 8);
+    for (const name of ['position', 'sign']) {
+      const a = geometry.getAttribute(name) as BufferAttribute;
+      a.addUpdateRange(from * a.itemSize, (ready - from) * a.itemSize);
+      a.needsUpdate = true;
+    }
+    geometry.setDrawRange(0, ready);
+  };
+  grow();
+  s.moves.push(grow);
   s.parts.push({ kind: 'electron', index: 0, label: 'Electron', at: new Vector3(), r: SIZE * 0.55 });
   return s;
 }
@@ -524,15 +535,19 @@ function particleScene(kind: Kind) {
     s.shell(0.085, tint, 0.55);
   }
   // The restless vacuum around it.
-  const dust = new Float32Array(9000 * 4);
+  const dust = new Float32Array(9000 * 3);
+  const sign = new Float32Array(9000);
   for (let i = 0; i < 9000; i++) {
     const c = 2 * random() - 1;
     const a = TAU * random();
     const r = (inside ? 0.11 : 0.105) * Math.cbrt(random());
     const f = Math.sqrt(1 - c * c) * r;
-    dust.set([f * Math.cos(a), c * r, f * Math.sin(a), random() < 0.12 ? -1 : 1], i * 4);
+    dust[i * 3] = f * Math.cos(a);
+    dust[i * 3 + 1] = c * r;
+    dust[i * 3 + 2] = f * Math.sin(a);
+    sign[i] = random() < 0.12 ? -1 : 1;
   }
-  const field = s.cloud(dust, 0.0007, 0.34);
+  const field = s.cloud(dust, sign, 0.0007, 0.34);
   s.moves.push((t) => field.rotation.set(t * 0.07, t * 0.11, 0));
   return s;
 }

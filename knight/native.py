@@ -53,6 +53,10 @@ _declare(gdi.DeleteDC, W.BOOL, W.HDC)
 _declare(dwm.DwmSetWindowAttribute, C.c_long, W.HWND, W.DWORD, C.c_void_p, W.DWORD)
 _declare(kernel.CreateMutexW, W.HANDLE, W.LPVOID, W.BOOL, W.LPCWSTR)
 _declare(kernel.GetSystemPowerStatus, W.BOOL, C.POINTER(_Power))
+_declare(kernel.OpenProcess, W.HANDLE, W.DWORD, W.BOOL, W.DWORD)
+_declare(kernel.GetPriorityClass, W.DWORD, W.HANDLE)
+_declare(kernel.SetPriorityClass, W.BOOL, W.HANDLE, W.DWORD)
+_declare(kernel.CloseHandle, W.BOOL, W.HANDLE)
 _declare(shell.SetCurrentProcessExplicitAppUserModelID, C.c_long, W.LPCWSTR)
 
 TOPMOST, TRANSPARENT, TOOL, LAYERED, NO_ACTIVATE = 0x8, 0x20, 0x80, 0x80000, 0x08000000
@@ -166,6 +170,29 @@ def lock() -> None:
 def stay_awake() -> None:
     """Windows does not notice hands in the air. This counts as if somebody had just moved the mouse."""
     kernel.SetThreadExecutionState(0x1 | 0x2)
+
+
+#: One step above other programs, for those that have to react at once.
+ABOVE_NORMAL = 0x8000
+
+
+def priority(process: int) -> int:
+    """The priority class of a process, or 0 if it is gone."""
+    if not (handle := kernel.OpenProcess(0x1000, False, process)):
+        return 0
+    try:
+        return int(kernel.GetPriorityClass(handle))
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def go_first(process: int) -> None:
+    """Lets a process go first when many programs want the processor at the same time."""
+    if priority(process) in (0, ABOVE_NORMAL):
+        return
+    if handle := kernel.OpenProcess(0x0200, False, process):
+        kernel.SetPriorityClass(handle, ABOVE_NORMAL)
+        kernel.CloseHandle(handle)
 
 
 class Battery(NamedTuple):

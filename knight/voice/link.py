@@ -50,7 +50,7 @@ class Voice:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            creationflags=subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS,
+            creationflags=subprocess.CREATE_NO_WINDOW | subprocess.NORMAL_PRIORITY_CLASS,
         )
         threading.Thread(target=self._listen, args=(p,), daemon=True).start()
         threading.Thread(target=self._complain, args=(p,), daemon=True).start()

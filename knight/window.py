@@ -58,6 +58,9 @@ log = logging.getLogger("knight")
 TITLE = "Knight"
 HOST = "project-knight.local"
 PAGE = f"https://{HOST}/index.html"
+#: What Windows answers while the browser of a Knight that just ended still uses the same folder, and how often to
+#: ask again, twice a second.
+BUSY, PATIENCE = 0x800700AA, 40
 #: The page is packaged with everything it needs. The browser underneath may not look anything else up.
 FLAGS = [
     f"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE {HOST}",
@@ -100,6 +103,7 @@ class Studio:
         self._web: Any = None
         self._power: native.Battery | None = None
         self._ticks = 0
+        self._tries = 0
 
         self.form = f = Form()
         f.Text = TITLE
@@ -205,21 +209,32 @@ class Studio:
             # Opening always takes the keyboard. Give it back at once.
             native.user.SetForegroundWindow(self._worked_in)
         self.timer.Start()
+        self._open()
+
+    def _open(self) -> None:
         self._pending = self.view.EnsureCoreWebView2Async(None)
+
+    def _give_up(self, words: str) -> None:
+        if not self.options.dry:
+            native.user.MessageBoxW(None, words, TITLE, 0x30)
+        self.form.Close()
 
     @safely
     def _created(self, _: Any, e: Any) -> None:
         if not e.IsSuccess:
+            busy = e.InitializationException.HResult & 0xFFFFFFFF == BUSY
+            if busy and self._tries < PATIENCE:
+                self._tries += 1
+                threading.Timer(0.5, lambda: self.later(self._open)).start()
+                return
             log.error("WebView2: %s", e.InitializationException)
-            if not self.options.dry:
-                native.user.MessageBoxW(
-                    None,
+            if busy:
+                self._give_up("The last Knight is still closing. Wait a moment, then start Knight again.")
+            else:
+                self._give_up(
                     "Knight needs the Microsoft Edge WebView2 Runtime, which is part of Windows 11. Install it from "
-                    "developer.microsoft.com/microsoft-edge/webview2, then start Knight again.",
-                    TITLE,
-                    0x30,
+                    "developer.microsoft.com/microsoft-edge/webview2, then start Knight again."
                 )
-            self.form.Close()
             return
         self._web = web = self.view.CoreWebView2
         s = web.Settings
@@ -258,8 +273,11 @@ class Studio:
     def _failed(self, _: Any, e: Any) -> None:
         log.error("browser process failed: %s", e.ProcessFailedKind)
         self.guard.stop("failure")
-        if "RenderProcessExited" in str(e.ProcessFailedKind):
+        kind = str(e.ProcessFailedKind)
+        if "RenderProcessExited" in kind:
             self._web.Reload()
+        elif "BrowserProcessExited" in kind:
+            self._give_up("The part of Knight that draws and sees has ended unexpectedly. Start Knight again.")
 
     @safely
     def _resized(self, *_: Any) -> None:
@@ -287,6 +305,7 @@ class Studio:
         self._ticks += 1
         if self._ticks % 300 == 0:
             self._tell_power()
+            self._go_first()
             if self.guard.away < 60 and not self.options.hidden:
                 native.stay_awake()
 
@@ -402,7 +421,15 @@ class Studio:
         self._tell_shape()
         self._power = None
         self._tell_power()
+        self._go_first()
         self.assistant.ready()
+
+    def _go_first(self) -> None:
+        """What draws, sees and moves the pointer goes before other programs. Otherwise the picture stutters as soon as
+        they keep the processor busy. The voice keeps the normal priority. The browser sometimes sets this back."""
+        native.go_first(os.getpid())
+        for process in self._web.Environment.GetProcessInfos():
+            native.go_first(process.ProcessId)
 
     def _tell_shape(self) -> None:
         self.send("window", compact=self.compact, immersive=self.immersive)

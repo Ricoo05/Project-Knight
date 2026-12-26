@@ -32,10 +32,27 @@ function toSound(context: AudioContext, pcm: string, rate: number) {
   return buffer;
 }
 
+/** Where the sound of the microphone goes: to the Knight app, and into a picture of it for the visor. */
+async function makeEar() {
+  // Nothing of this is ever played, so it needs no loudspeaker. Connecting to one stops the page for a moment.
+  const context = new AudioContext({ sampleRate: RATE, sinkId: { type: 'none' } } as AudioContextOptions);
+  await context.audioWorklet.addModule(microphone);
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 512;
+  analyser.smoothingTimeConstant = 0.55;
+  const node = new AudioWorkletNode(context, 'microphone', { numberOfOutputs: 0 });
+  node.port.onmessage = ({ data }: MessageEvent<Int16Array>) => {
+    if (get().voice !== 'loading') toHost({ type: 'audio', pcm: toBase64(new Uint8Array(data.buffer)) });
+  };
+  return { context, analyser, node };
+}
+
 export class VoiceLink {
   private readonly knight: Knight;
   private readonly sound: Sound;
-  private mic: { stream: MediaStream; context: AudioContext; analyser: AnalyserNode } | null = null;
+  private readonly ear = hosted ? makeEar() : null;
+  private mic: { stream: MediaStream; source: MediaStreamAudioSourceNode; analyser: AnalyserNode } | null =
+    null;
   private opening = false;
   private readonly playing = new Set<AudioBufferSourceNode>();
   private free = 0;
@@ -72,36 +89,34 @@ export class VoiceLink {
 
   // -- the microphone ---------------------------------------------------------------------------------------------
 
-  private async listen() {
+  private wanted() {
     const { voice, settings } = get();
-    const wanted = settings.voice && voice !== 'absent' && voice !== 'loading' && voice !== 'off';
-    if (!wanted) {
+    return settings.voice && voice !== 'absent' && voice !== 'off';
+  }
+
+  /** Opens or closes the microphone. It opens while the voice is still loading, behind the loading screen. Later on,
+   * with an answer playing, Windows would connect the loudspeaker anew to cancel its echo, and stop the picture. */
+  private async listen() {
+    if (!this.wanted()) {
       if (this.mic) {
         for (const t of this.mic.stream.getTracks()) t.stop();
-        void this.mic.context.close();
+        this.mic.source.disconnect();
         this.mic = null;
       }
       return;
     }
-    if (this.mic || this.opening) return;
+    if (this.mic || this.opening || !this.ear) return;
     this.opening = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         // The recogniser copes with noise better than with what is left after suppressing it.
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: true },
       });
-      const context = new AudioContext({ sampleRate: RATE });
-      await context.audioWorklet.addModule(microphone);
+      const { context, analyser, node } = await this.ear;
       const source = context.createMediaStreamSource(stream);
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.55;
-      const node = new AudioWorkletNode(context, 'microphone', { numberOfOutputs: 0 });
-      node.port.onmessage = ({ data }: MessageEvent<Int16Array>) =>
-        toHost({ type: 'audio', pcm: toBase64(new Uint8Array(data.buffer)) });
       source.connect(analyser);
       source.connect(node);
-      this.mic = { stream, context, analyser };
+      this.mic = { stream, source, analyser };
     } catch (e) {
       change({ voice: false });
       const name = e instanceof DOMException ? e.name : '';
@@ -114,6 +129,8 @@ export class VoiceLink {
     } finally {
       this.opening = false;
     }
+    // Switched off again in the meantime.
+    if (this.mic && !this.wanted()) void this.listen();
   }
 
   // -- answers ----------------------------------------------------------------------------------------------------
@@ -235,8 +252,10 @@ export class VoiceLink {
     else if (what === 'tell') this.say(s.place ? tellPlace(s.place) : tellElement(s.z));
     else if (what === 'next' || what === 'previous') {
       const by = what === 'next' ? 1 : -1;
-      if (s.place && lab.count(s.place) > 1) lab.step(by);
-      else {
+      if (s.place && lab.count(s.place) > 1) {
+        lab.step(by);
+        if (s.place.kind === 'orbital') this.say(tellPlace(useLab.getState().place!));
+      } else {
         const z = ((s.z - 1 + by + 118) % 118) + 1;
         lab.open(z);
         this.say(tellElement(z));

@@ -31,11 +31,11 @@ const number = (v: number) =>
 const celsius = (k: number) => `${number(Math.round(k - 273.15)).replace('-', '−')} °C`;
 
 export function LabView() {
-  const open = useLab((s) => !!s.place);
-  return open ? <Detail /> : <Table />;
+  const place = useLab((s) => s.place);
+  return place ? <Detail place={place} /> : <Table />;
 }
 
-function Table() {
+export function Table() {
   return (
     <main className="table" aria-label="Periodic table">
       <Card />
@@ -161,9 +161,8 @@ const nameOf = ({ z, kind, index }: Place) => {
   return PARTICLES[kind].name;
 };
 
-function Detail() {
+export function Detail({ place }: { place: Place }) {
   const app = useApp();
-  const place = useLab((s) => s.place)!;
   const trail = useLab((s) => s.trail);
   const quiet = useLab((s) => s.quiet);
   const frozen = useLab((s) => s.frozen);
