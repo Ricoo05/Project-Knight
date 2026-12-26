@@ -1,16 +1,16 @@
-# Per-machine data and scratch runs
+# Installed or generated on each computer
+node_modules/
+.venv/
 __pycache__/
 *.py[cod]
-*.lnk
-*.log
-*.tmp
-*.user
-*.env
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.tsbuildinfo
+
+# Speech models are downloaded by the setup (about 750 MB)
+/models/
+
+# Settings, keys and logs stay on this computer
 .env*
-.qa/
-qa/
-.venv/
-.vscode/
-.idea/
-Thumbs.db
-.DS_Store
+*.log

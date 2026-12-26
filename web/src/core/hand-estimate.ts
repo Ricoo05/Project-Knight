@@ -1,0 +1,80 @@
+// One tracked hand over time. Poses arrive with the camera; the screen asks where the hand is at any moment.
+
+import { Smoothed, SmoothedTurn } from './filter.ts';
+import { ANGLES } from './hand-model.ts';
+import type { HandPose } from './hand-solver.ts';
+
+/** Landmark noise on the image plane, of log distance, of orientation and of joint angles. */
+const PLANE = 0.0006;
+const DISTANCE = 0.009;
+const TILT = 0.035;
+const ROLL = 0.016;
+const BEND = 0.04;
+
+export class HandEstimate {
+  // The position on the image is known far better than the distance, so they are smoothed separately.
+  private readonly plane = new Smoothed({ noise: [PLANE, PLANE], calm: PLANE * 17, agile: 24 });
+  private readonly distance = new Smoothed({ noise: [DISTANCE], calm: DISTANCE * 9, agile: 60 });
+  private readonly turn = new SmoothedTurn({ noise: [TILT, TILT, ROLL], calm: ROLL * 12, agile: 420 });
+  private readonly bend = Array.from({ length: 5 }, (_, f) => {
+    const n = f === 0 ? 5 : 4;
+    return new Smoothed({ noise: new Array(n).fill(BEND), calm: BEND * 12, agile: 1500 });
+  });
+  private readonly uv = new Float64Array(2);
+  private readonly d = new Float64Array(1);
+  private readonly pose: HandPose = {
+    position: new Float64Array(3),
+    rotation: Float64Array.of(0, 0, 0, 1),
+    angles: new Float64Array(ANGLES),
+    error: 0,
+  };
+
+  get time() {
+    return this.plane.time;
+  }
+
+  reset() {
+    for (const t of [this.plane, this.distance, this.turn, ...this.bend]) t.reset();
+  }
+
+  push(pose: HandPose, time: number) {
+    const z = -pose.position[2]!;
+    this.plane.push([pose.position[0]! / z, pose.position[1]! / z], time);
+    this.distance.push([Math.log(z)], time);
+    this.turn.push(pose.rotation, time);
+    let k = 0;
+    for (const f of this.bend) {
+      f.push(pose.angles.subarray(k, k + f.value.length), time);
+      k += f.value.length;
+    }
+    this.pose.error = pose.error;
+  }
+
+  /** The pose at `time`. The returned object is reused by the next call. */
+  read(time: number): HandPose {
+    const { pose, uv, d } = this;
+    this.plane.read(time, uv);
+    this.distance.read(time, d);
+    const z = Math.exp(d[0]!);
+    pose.position[0] = uv[0]! * z;
+    pose.position[1] = uv[1]! * z;
+    pose.position[2] = -z;
+    this.turn.read(time, pose.rotation);
+    let k = 0;
+    for (const f of this.bend) {
+      f.read(time, pose.angles.subarray(k, k + f.value.length));
+      k += f.value.length;
+    }
+    return pose;
+  }
+
+  /** Metres per second towards the camera. */
+  get approach() {
+    return -this.distance.filter.rate[0]! * Math.exp(this.distance.value[0]!);
+  }
+
+  /** How fast the hand crosses the image, in image-plane units per second. */
+  get speed() {
+    return Math.hypot(this.plane.filter.rate[0]!, this.plane.filter.rate[1]!);
+  }
+}
