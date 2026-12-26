@@ -10,9 +10,12 @@ import base64
 import json
 import logging
 import os
+import subprocess
+import sys
 import threading
 from collections.abc import Callable
 from functools import wraps
+from pathlib import Path
 from typing import Any
 
 from Microsoft.Web.WebView2.Core import CoreWebView2HostResourceAccessKind as Access
@@ -20,7 +23,7 @@ from Microsoft.Web.WebView2.Core import CoreWebView2PermissionKind as Permission
 from Microsoft.Web.WebView2.Core import CoreWebView2PermissionState as Decision
 from Microsoft.Web.WebView2.WinForms import CoreWebView2CreationProperties, WebView2
 from System import Action
-from System.Drawing import Icon, Rectangle
+from System.Drawing import Color, Icon, Rectangle
 from System.Windows.Forms import (
     Application,
     AutoScaleMode,
@@ -31,6 +34,7 @@ from System.Windows.Forms import (
     FormStartPosition,
     FormWindowState,
     Screen,
+    SystemInformation,
     Timer,
 )
 
@@ -46,7 +50,7 @@ from .keys import Hands, Recorder, Windows
 from .machine import Machine
 from .options import Options
 from .overlay import Caption, Ring
-from .paths import APP, DATA, ICON
+from .paths import APP, DATA, ICON, ROOT
 from .voice.link import Voice
 
 log = logging.getLogger("knight")
@@ -87,6 +91,7 @@ def safely(function: Callable[..., Any]) -> Callable[..., Any]:
 class Studio:
     def __init__(self, options: Options) -> None:
         self.options = options
+        self._worked_in = native.user.GetForegroundWindow()
         native.floating = not options.hidden
         self.hands = Hands(Recorder() if options.dry else Windows())
         self.guard = Guard(self.hands, self._stopped)
@@ -102,18 +107,25 @@ class Studio:
         f.AutoScaleMode = getattr(AutoScaleMode, "None")
         f.BackColor = colour(NIGHT)
         f.StartPosition = FormStartPosition.Manual
-        self.screen = Screen.PrimaryScreen
-        area = self.screen.WorkingArea
+        screen = Screen.PrimaryScreen
+        self.area, self.whole = screen.WorkingArea, screen.Bounds
         self.scale = native.scale(f.Handle.ToInt64())
+        if options.hidden:
+            # A screen of the same size, next to the real ones.
+            aside = SystemInformation.VirtualScreen.Left - 2 * self.whole.Right
+            self.area = Rectangle(self.area.X + aside, self.area.Y, self.area.Width, self.area.Height)
+            self.whole = Rectangle(self.whole.X + aside, self.whole.Y, self.whole.Width, self.whole.Height)
+        area = self.area
         native.frame(f.Handle.ToInt64(), NIGHT, INK)
         if options.size:
             w, h = options.size
             f.ClientSize = type(f.ClientSize)(w, h)
-            f.Location = type(f.Location)(-w - 400, 20) if options.hidden else type(f.Location)(area.Left, area.Top)
+            f.Location = type(f.Location)(area.Left, area.Top)
         else:
             f.Bounds = Rectangle.Inflate(area, -int(area.Width / 14), -int(area.Height / 14))
             f.WindowState = FormWindowState.Maximized
         f.ShowInTaskbar = not options.hidden
+        self._step_back()
 
         self.keyboard = Keyboard(area, self.hands)
         self.ring = Ring(self.scale)
@@ -124,7 +136,10 @@ class Studio:
 
         self.view = v = WebView2()
         v.Dock = DockStyle.Fill
-        v.DefaultBackgroundColor = colour(NIGHT)
+        # The page covers all of it. But a view that could be see-through is put on the screen by Windows, together with
+        # everything else. A solid one goes to the display directly, and then all work on the graphics card waits for
+        # the display after each picture: finding the hands takes 166 ms instead of 20.
+        v.DefaultBackgroundColor = Color.Transparent
         v.AllowExternalDrop = False
         v.CreationProperties = self._properties()
         v.CoreWebView2InitializationCompleted += self._created
@@ -186,6 +201,9 @@ class Studio:
 
     @safely
     def _shown(self, *_: Any) -> None:
+        if self.options.hidden:
+            # Opening always takes the keyboard. Give it back at once.
+            native.user.SetForegroundWindow(self._worked_in)
         self.timer.Start()
         self._pending = self.view.EnsureCoreWebView2Async(None)
 
@@ -281,6 +299,11 @@ class Studio:
     def _run(self, function: Callable[[], object]) -> None:
         function()
 
+    def _step_back(self) -> None:
+        """A hidden window leaves the keyboard to whoever is working. Windows forgets this when the frame changes."""
+        if self.options.hidden:
+            native.never_in_front(self.form.Handle.ToInt64())
+
     def shape(self, op: str) -> None:
         f = self.form
         if op == "mini":
@@ -288,10 +311,10 @@ class Studio:
         elif op == "studio":
             self.guard.stop("studio")
             self._compact(False)
-            f.Activate()
+            if not self.options.hidden:
+                f.Activate()
         elif op == "side" and self.compact:
-            area = self.screen.WorkingArea
-            margin = round(16 * self.scale)
+            area, margin = self.area, round(16 * self.scale)
             f.Left = area.Left + margin if f.Left > area.Left + area.Width // 2 else area.Right - f.Width - margin
         elif op == "immersive" and not self.compact:
             self._borderless(not self.immersive)
@@ -300,6 +323,17 @@ class Studio:
             f.WindowState = FormWindowState.Minimized
         elif op == "close":
             f.Close()
+        elif op == "setup":
+            self._setup()
+
+    def _setup(self) -> None:
+        """Goes back to the setup to add the voice. It runs on the Python that Knight's own was made from."""
+        if self.options.dry:
+            log.info("setup")
+            return
+        base = Path(sys.base_prefix, "pythonw.exe")
+        subprocess.Popen([str(base), "-I", str(ROOT / "knight.pyw"), "--setup"], cwd=ROOT)
+        self.form.Close()
 
     def _borderless(self, on: bool) -> None:
         f = self.form
@@ -310,9 +344,10 @@ class Studio:
             self._before = (f.WindowState, f.RestoreBounds if f.WindowState == FormWindowState.Maximized else f.Bounds)
             f.WindowState = FormWindowState.Normal
             f.FormBorderStyle = getattr(FormBorderStyle, "None")
-            f.Bounds = self.screen.Bounds
+            f.Bounds = self.whole
         else:
             self._restore()
+        self._step_back()
 
     def _restore(self) -> None:
         if self._before:
@@ -333,16 +368,17 @@ class Studio:
         self._tell_shape()
         if on:
             self._before = (f.WindowState, f.RestoreBounds if f.WindowState == FormWindowState.Maximized else f.Bounds)
-            area = self.screen.WorkingArea
+            area = self.area
             w, h, margin = (round(v * self.scale) for v in (292, 372, 16))
             f.WindowState = FormWindowState.Normal
             f.FormBorderStyle = getattr(FormBorderStyle, "None")
             f.Bounds = Rectangle(area.Right - w - margin, area.Bottom - h - margin, w, h)
-            f.TopMost = True
+            f.TopMost = not self.options.hidden
             native.frame(f.Handle.ToInt64(), NIGHT, INK)
         else:
             f.TopMost = False
             self._restore()
+        self._step_back()
 
     # The page
 

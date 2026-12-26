@@ -148,12 +148,31 @@ export function SettingsPanel() {
           />
         </Group>
         <Group>
-          <Switch
-            name="Listen for “Knight”"
-            note="Speech is understood on this computer. Press Space to skip the name."
-            on={s.voice}
-            onChange={(on) => change({ voice: on })}
-          />
+          {voice !== 'absent' && (
+            <Switch
+              name="Listen for “Knight”"
+              note="Speech is understood on this computer. Press Space to skip the name."
+              on={s.voice}
+              onChange={(on) => change({ voice: on })}
+            />
+          )}
+          {hosted && voice === 'absent' && (
+            <div className="row">
+              <span>Voice</span>
+              <button
+                type="button"
+                className="button"
+                data-air
+                onClick={() => toHost({ type: 'window', op: 'setup' })}
+              >
+                Add
+              </button>
+              <small>
+                Talk to Knight and hear it answer. This closes Knight and opens its setup, which shows what it
+                will download.
+              </small>
+            </div>
+          )}
           <Switch name="Sound" on={s.sound} onChange={(sound) => change({ sound })} />
           <Range
             name="Volume"

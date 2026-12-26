@@ -39,6 +39,8 @@ export interface VisionProblem {
 
 /** A hand that leaves the picture stays known for this long, so a dropped frame does not blink. */
 const LINGER = 170;
+/** Without any new picture for this long, nothing is known any more. */
+const SILENCE = 700;
 
 export const STAGES = ['capture', 'hands', 'solver', 'face', 'body', 'objects', 'light', 'render'] as const;
 export type StageName = (typeof STAGES)[number];
@@ -184,8 +186,10 @@ export class Vision {
 
   /** Forgets hands that have been gone for a while. Call once per displayed frame. */
   prune(time: number) {
-    for (const [id, h] of this.hands)
-      if (time - h.time > LINGER + (this.latest?.period ?? 33)) this.hands.delete(id);
+    // Compared with the newest picture and not with the clock: on a slow computer every picture is old.
+    const newest = this.latest?.time ?? 0;
+    const silent = time - newest > SILENCE;
+    for (const [id, h] of this.hands) if (silent || newest - h.time > LINGER) this.hands.delete(id);
   }
 
   private receive(data: HandsFrame) {

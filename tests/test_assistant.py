@@ -227,6 +227,7 @@ def test_dictation(room: Room) -> None:
 def test_does_not_write_into_itself(room: Room, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(native, "front", lambda: native.Front(1, 0, "Knight", "Form"))
     room.say("Knight, take dictation.")
+    assert room.mouth.said[-1] == "Click where I should write, then speak."
     room.say("Hello there.")
     assert room.typed() == "" and not room.knight.dictating
 

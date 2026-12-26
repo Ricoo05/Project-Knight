@@ -309,7 +309,7 @@ RULES: list[Rule] = [
     _rule(rf"{SHOW}(?:the )?(?:suit|mirror|camera|ar|augmented reality)(?: view| mode)", "view", "suit"),
     _rule(rf"{SHOW}(?:the )?holograms?(?: view| mode)?|(?:workshop|studio)(?: view| mode)?", "view", "hologram"),
     _rule(
-        rf"{SHOW}(?:the )?(?:computer )?(?:vision|visions|landmarks|skeleton|diagnostics view|pipeline|analysis)(?: view| mode)?|show me what you (?:can )?see|how do you see",
+        rf"{SHOW}(?:the )?(?:computer )?(?:vision|visions|landmarks|skeleton|diagnostics view|pipeline|analysis)(?: view| mode)?|show me (?:what|how) you (?:can )?see(?: me| things| it)?|how (?:do|can) you see(?: me| things| that)?",
         "view",
         "vision",
     ),

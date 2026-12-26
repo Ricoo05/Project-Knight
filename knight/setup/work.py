@@ -18,6 +18,7 @@ from pathlib import Path
 from ..paths import DATA, MODELS, ROOT
 from ..voice.models import MODELS as NETWORKS
 from ..voice.models import Model, missing
+from . import shortcut
 
 ENVIRONMENT = ROOT / ".venv"
 REQUIREMENTS = ROOT / "requirements.txt"
@@ -81,7 +82,7 @@ class Setup:
         if self.cancelled.is_set():
             raise Cancelled
 
-    def run(self, voice: bool) -> None:
+    def run(self, voice: bool, link: bool = False) -> None:
         wanted = missing(MODELS) if voice else []
         needed = sum(m.size for m in wanted) + (0 if ready() else 400e6)
         if shutil.disk_usage(ROOT).free < needed + 200e6:
@@ -89,6 +90,9 @@ class Setup:
         if not ready():
             self._environment()
         self.report("hands", 1.0, "Ready")
+        if link:
+            # Knight can start from here on, even if somebody stops the long download.
+            shortcut.create()
         if voice:
             self._networks(wanted)
             self._practise()

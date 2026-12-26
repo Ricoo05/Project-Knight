@@ -30,6 +30,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "sleep": ("I'll be quiet. Press the microphone when you need me.",),
     "quit": ("Goodbye{you}.",),
     "dictation": ("Go ahead. I'm writing.",),
+    "dictation where": ("Click where I should write, then speak.",),
     "dictation off": ("Dictation finished.",),
     "own window": ("Click where I should write, then try again.",),
     "no window": ("There is no window in front to do that with.",),

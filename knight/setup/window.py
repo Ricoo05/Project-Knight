@@ -12,7 +12,7 @@ from tkinter import font as tkfont
 
 from ..paths import FONTS, ICON, MODELS
 from ..voice.models import missing
-from . import shortcut, work
+from . import work
 
 INK, DIM, FAINT, LINE, ICE, RED, NIGHT = "#edf8ff", "#8fc1ea", "#4a7fb5", "#123f70", "#9bd8ff", "#ff5c4d", "#030b17"
 WIDTH, HEIGHT = 620, 452
@@ -53,16 +53,19 @@ class Window:
             for name, size, weight in (("title", 16, "bold"), ("text", 15.5, "normal"), ("small", 13.5, "normal"))
         }
         voice = sum(m.size for m in missing(MODELS))
+        again = work.ready()
         self.rows = [
             Row("hands", "Hands and armour", "30 MB", "Tracking, desktop control and the element lab.", fixed=True),
             Row(
                 "voice",
                 "Voice",
-                f"{work.megabytes(voice)} MB" if voice else "",
+                f"{work.megabytes(voice)} MB",
                 "Knight listens and answers. What you say stays on this computer.",
             ),
-            Row("shortcut", "Shortcut on the desktop", "", ""),
+            Row("shortcut", "Shortcut on the desktop", "", "", on=not again),
         ]
+        self.rows[0].share = 1.0 if again else 0.0
+        self.rows[1].share = 0.0 if voice else 1.0
         self.busy = self.done = False
         self.trouble = ""
         self.detail = ""
@@ -201,9 +204,7 @@ class Window:
 
         def job() -> None:
             try:
-                self.setup.run(voice)
-                if link:
-                    shortcut.create()
+                self.setup.run(voice, link)
             except work.Cancelled:
                 return
             except Exception as e:
@@ -243,4 +244,7 @@ class Window:
 
     def close(self) -> None:
         self.setup.cancel()
+        if work.ready():
+            # Hands and armour work without the voice.
+            work.start(self.arguments)
         self.root.destroy()

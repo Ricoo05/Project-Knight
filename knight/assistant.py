@@ -525,7 +525,7 @@ class Assistant:
             self.language = c.value
         self._typed.clear()
         self.dictating = True
-        return self.lines("dictation")
+        return self.lines("dictation" if self.desk.front() else "dictation where")
 
     def _do_scratch(self, c: Command) -> str | None:
         if self._typed:

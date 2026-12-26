@@ -112,6 +112,11 @@ def frame(hwnd: int, colour: int, text: int, rounded: bool = True) -> None:
 floating = True
 
 
+def never_in_front(hwnd: int) -> None:
+    """A window that does not take the keyboard from anybody, also not when it opens."""
+    user.SetWindowLongPtrW(hwnd, -20, user.GetWindowLongPtrW(hwnd, -20) | 0x08000000)
+
+
 def float_above(hwnd: int) -> None:
     """Shows a window on top of all others without giving it the keyboard."""
     if floating:

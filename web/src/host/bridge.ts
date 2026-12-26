@@ -9,7 +9,7 @@ export type ToHost =
   | { type: 'click' | 'right' | 'down' | 'up' | 'keyboard' }
   | { type: 'scroll' | 'zoom'; step: number }
   | { type: 'arm'; on: boolean; why: string }
-  | { type: 'window'; op: 'mini' | 'studio' | 'side' | 'immersive' | 'minimize' | 'close' }
+  | { type: 'window'; op: 'mini' | 'studio' | 'side' | 'immersive' | 'minimize' | 'close' | 'setup' }
   /** 16 kHz, 16 bit, one channel. */
   | { type: 'audio'; pcm: string }
   /** The next sentence is for Knight, even without its name. */

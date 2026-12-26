@@ -147,3 +147,13 @@ def test_a_shortcut_of_somebody_else_stays(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(shortcut, "ROOT", tmp_path / "another-place")
     assert not shortcut.create(tmp_path)
     assert (tmp_path / shortcut.NAME).read_bytes() == mine
+
+
+def test_the_shortcut_does_not_wait_for_the_voice(monkeypatch: pytest.MonkeyPatch) -> None:
+    done: list[str] = []
+    monkeypatch.setattr(work, "ready", lambda: True)
+    monkeypatch.setattr(work.shortcut, "create", lambda: done.append("shortcut"))
+    monkeypatch.setattr(work.Setup, "_networks", lambda self, wanted: done.append("voice"))
+    monkeypatch.setattr(work.Setup, "_practise", lambda self: done.append("lines"))
+    work.Setup(lambda *_: None).run(voice=True, link=True)
+    assert done == ["shortcut", "voice", "lines"]
