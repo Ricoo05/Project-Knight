@@ -1,7 +1,7 @@
 // The page's side of vision: opens the camera, feeds the workers and keeps the latest state of everything seen.
 
 import { Smoothed } from '../core/filter.ts';
-import { HandEstimate } from '../core/hand-estimate.ts';
+import { doubtful, HandEstimate } from '../core/hand-estimate.ts';
 import { now } from '../core/time.ts';
 import type { Side } from '../core/tracker.ts';
 import type {
@@ -28,6 +28,8 @@ export interface LiveHand {
   /** Capture time of the last frame that showed this hand, and of the first. */
   time: number;
   since: number;
+  /** Moving out of the picture: when it is not seen any more, it is gone. */
+  leaving: boolean;
 }
 
 export type VisionState = 'off' | 'loading' | 'waiting' | 'live' | 'failed';
@@ -37,8 +39,12 @@ export interface VisionProblem {
   detail: string;
 }
 
-/** A hand that leaves the picture stays known for this long, so a dropped frame does not blink. */
-const LINGER = 170;
+/** A hand that the network loses stays where it was for this long. In the dark that happens all the time. */
+const LINGER = 520;
+/** One that was leaving the picture, or had only just appeared, is really gone sooner. */
+const LEFT = 170;
+/** How far ahead, in milliseconds, a hand is followed to see whether it is leaving. */
+const AHEAD = 160;
 /** Without any new picture for this long, nothing is known any more. */
 const SILENCE = 700;
 
@@ -189,7 +195,10 @@ export class Vision {
     // Compared with the newest picture and not with the clock: on a slow computer every picture is old.
     const newest = this.latest?.time ?? 0;
     const silent = time - newest > SILENCE;
-    for (const [id, h] of this.hands) if (silent || newest - h.time > LINGER) this.hands.delete(id);
+    for (const [id, h] of this.hands) {
+      const known = !h.leaving && h.time - h.since > 200;
+      if (silent || newest - h.time > (known ? LINGER : LEFT)) this.hands.delete(id);
+    }
   }
 
   private receive(data: HandsFrame) {
@@ -207,7 +216,7 @@ export class Vision {
     this.meters.solver.push(data.solver, data.time);
     for (const seen of data.hands) {
       let live = this.hands.get(seen.id);
-      if (!live || seen.fresh) {
+      if (!live) {
         live = {
           id: seen.id,
           side: seen.side,
@@ -215,13 +224,16 @@ export class Vision {
           estimate: new HandEstimate(),
           time: data.time,
           since: data.time,
+          leaving: false,
         };
         this.hands.set(seen.id, live);
       }
+      const speed = travel(live, seen, data.time);
+      live.leaving = leaving(seen, speed);
       live.seen = seen;
       live.side = seen.side;
       live.time = data.time;
-      live.estimate.push(seen.pose, data.time);
+      live.estimate.push(seen.pose, data.time, doubtful(seen.score, Math.hypot(...speed) * 1000));
     }
     if (this.state !== 'live') this.set('live');
     this.onFrame(data);
@@ -295,6 +307,16 @@ export class Vision {
     this.state = 'failed';
     this.onState();
   }
+}
+
+/** Whether the middle of the palm will be at the edge of the picture in a moment. */
+const leaving = ({ image }: SeenHand, speed: number[]) =>
+  speed.some((v, i) => Math.abs(image[27 + i]! + v * AHEAD - 0.5) > 0.45);
+
+/** How fast the middle of the palm crosses the picture: widths and heights per millisecond. */
+function travel(live: LiveHand, { image }: SeenHand, time: number) {
+  const dt = time - live.time;
+  return [27, 28].map((k) => (dt > 0 ? (image[k]! - live.seen.image[k]!) / dt : 0));
 }
 
 const forearm = () => new Smoothed({ noise: [0.05, 0.05, 0.12], calm: 0.5, agile: 60 });

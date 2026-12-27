@@ -3,6 +3,7 @@
 import { Smoothed, SmoothedTurn } from './filter.ts';
 import { ANGLES } from './hand-model.ts';
 import type { HandPose } from './hand-solver.ts';
+import { smoothstep } from './math.ts';
 
 /** Landmark noise on the image plane, of log distance, of orientation and of joint angles. */
 const PLANE = 0.0006;
@@ -10,15 +11,36 @@ const DISTANCE = 0.009;
 const TILT = 0.035;
 const ROLL = 0.016;
 const BEND = 0.04;
+/** The armour is large on screen, and a trembling one looks worse than a slightly late one. */
+const heal = 0.027;
+
+/**
+ * How far to trust the depth, tilt and fingers of one picture. When the network cannot even tell left from right, or
+ * the hand is smeared by its own speed, it guesses them. `speed` is in picture widths per second.
+ */
+export const doubtful = (score: number, speed: number) =>
+  1 + 2.2 * (1 - smoothstep(0.55, 0.9, score)) + 1.2 * smoothstep(0.25, 1.2, speed);
 
 export class HandEstimate {
   // The position on the image is known far better than the distance, so they are smoothed separately.
-  private readonly plane = new Smoothed({ noise: [PLANE, PLANE], calm: PLANE * 17, agile: 24 });
-  private readonly distance = new Smoothed({ noise: [DISTANCE], calm: DISTANCE * 9, agile: 60 });
-  private readonly turn = new SmoothedTurn({ noise: [TILT, TILT, ROLL], calm: ROLL * 12, agile: 420 });
+  private readonly plane = new Smoothed({ noise: [PLANE, PLANE], calm: PLANE * 17, agile: 24, heal });
+  private readonly distance = new Smoothed({ noise: [DISTANCE], calm: DISTANCE * 9, agile: 60, heal });
+  private readonly turn = new SmoothedTurn({
+    noise: [TILT, TILT, ROLL],
+    calm: ROLL * 12,
+    agile: 420,
+    patient: true,
+    heal,
+  });
   private readonly bend = Array.from({ length: 5 }, (_, f) => {
     const n = f === 0 ? 5 : 4;
-    return new Smoothed({ noise: new Array(n).fill(BEND), calm: BEND * 12, agile: 1500 });
+    return new Smoothed({
+      noise: new Array(n).fill(BEND),
+      calm: BEND * 12,
+      agile: 1500,
+      patient: true,
+      heal,
+    });
   });
   private readonly uv = new Float64Array(2);
   private readonly d = new Float64Array(1);
@@ -37,14 +59,15 @@ export class HandEstimate {
     for (const t of [this.plane, this.distance, this.turn, ...this.bend]) t.reset();
   }
 
-  push(pose: HandPose, time: number) {
+  /** `doubt` is how many times worse than usual this pose may be, see `doubtful`. */
+  push(pose: HandPose, time: number, doubt = 1) {
     const z = -pose.position[2]!;
     this.plane.push([pose.position[0]! / z, pose.position[1]! / z], time);
-    this.distance.push([Math.log(z)], time);
-    this.turn.push(pose.rotation, time);
+    this.distance.push([Math.log(z)], time, doubt);
+    this.turn.push(pose.rotation, time, doubt);
     let k = 0;
     for (const f of this.bend) {
-      f.push(pose.angles.subarray(k, k + f.value.length), time);
+      f.push(pose.angles.subarray(k, k + f.value.length), time, doubt);
       k += f.value.length;
     }
     this.pose.error = pose.error;

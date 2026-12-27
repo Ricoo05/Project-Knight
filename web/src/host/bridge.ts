@@ -27,7 +27,9 @@ export type ToHost =
       inference: number;
     }
   | { type: 'key'; action: 'set' | 'clear' }
-  | { type: 'report'; text: string };
+  | { type: 'report'; text: string }
+  /** How well everything runs, in numbers, for the log. */
+  | { type: 'vitals'; text: string };
 
 export type FromHost =
   | { type: 'hello'; version: string; voice: boolean; key: boolean }

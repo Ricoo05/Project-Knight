@@ -30,6 +30,8 @@ export interface HandsFrame {
   period: number;
   missed: number;
   hands: SeenHand[];
+  /** How much the picture was lightened for the network. 1 is not at all. */
+  gain: number;
   /** Milliseconds: from arrival to the start of work, in the networks, in the solver. */
   waited: number;
   network: number;

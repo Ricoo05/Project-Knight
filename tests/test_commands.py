@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from knight.commands import ELEMENTS, KNOWN, Command, Context, called, normal, parse
+from knight.commands import ELEMENTS, KNOWN, Command, Context, called, normal, parse, unaddressed
 
 
 @pytest.mark.parametrize(
@@ -169,3 +169,34 @@ def test_known_phrases_parse_directly() -> None:
 def test_numbers() -> None:
     assert normal("Set it to twenty five percent, please.") == "set it to 25 percent"
     assert normal("one hundred") == "100"
+
+
+@pytest.mark.parametrize(
+    ("text", "order"),
+    [
+        ("The meeting is at ten tomorrow. Knight, suit up.", "suit up."),
+        ("Please bring the drawings. Night, show me how you see. What time", "show me how you see"),
+        ("Knight, what can you see? Knight, take the armour off. Please", "take the armour off"),
+        ("Mike, show me how you see.", "show me how you see."),
+        ("No, take the armour off.", "take the armour off."),
+        ("It was a long night. Night time is over.", None),
+        ("Good night. See you tomorrow.", None),
+    ],
+)
+def test_the_name_in_the_middle_of_other_talk(text: str, order: str | None) -> None:
+    assert called(text) == order
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("Suit up.", "suit"),
+        ("Take the armour off", "suit"),
+        ("Open Spotify", "open"),
+        ("Fire", None),
+        ("We should open the talks", None),
+    ],
+)
+def test_a_command_without_the_name(text: str, name: str | None) -> None:
+    command = unaddressed(text)
+    assert (command.name if command else None) == name

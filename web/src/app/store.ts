@@ -141,10 +141,21 @@ export const get = useKnight.getState;
 export const showing = (s = get()): Mode => (s.compact && s.mode === 'elements' ? 'suit' : s.mode);
 export const set = useKnight.setState;
 
-export function change(settings: Partial<Settings>) {
-  set((s) => ({ settings: { ...s.settings, ...settings } }));
+/** What was chosen before something changed for the moment. */
+let chosen: Partial<Settings> = {};
+
+/**
+ * Changes settings and remembers them for the next start. Not with `forNow`: an order, which may have been misheard,
+ * or a microphone that was missing once, must not decide how Knight starts tomorrow.
+ */
+export function change(settings: Partial<Settings>, forNow = false) {
+  const before = get().settings;
+  const names = Object.keys(settings) as (keyof Settings)[];
+  if (forNow) chosen = { ...Object.fromEntries(names.map((n) => [n, before[n]])), ...chosen };
+  else for (const n of names) delete chosen[n];
+  set({ settings: { ...before, ...settings } });
   try {
-    localStorage.setItem(STORED, JSON.stringify(get().settings));
+    localStorage.setItem(STORED, JSON.stringify({ ...get().settings, ...chosen }));
   } catch {
     // Private windows have no storage. The settings then last until the window closes.
   }

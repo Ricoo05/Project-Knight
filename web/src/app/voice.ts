@@ -118,7 +118,7 @@ export class VoiceLink {
       source.connect(node);
       this.mic = { stream, source, analyser };
     } catch (e) {
-      change({ voice: false });
+      change({ voice: false }, true);
       const name = e instanceof DOMException ? e.name : '';
       notice(
         name === 'NotFoundError'
@@ -209,8 +209,8 @@ export class VoiceLink {
     const { knight } = this;
     const { mode } = get();
     if (name === 'suit') {
-      change({ worn: value === 'on' });
-      if (value === 'on' && mode === 'vision') set({ mode: 'suit' });
+      if (value === 'on') knight.suitUp();
+      else change({ worn: false }, true);
     } else if (name === 'finish') {
       if (value === 'next') knight.nextFinish();
       else change({ finish: value as FinishName, worn: true });
@@ -224,7 +224,7 @@ export class VoiceLink {
     } else if (name === 'panel') set({ panel: value === 'settings' || value === 'help' ? value : null });
     else if (name === 'camera') void knight.look(value === 'on');
     else if (name === 'control') knight.arm(value === 'on', 'voice');
-    else if (name === 'voice') change({ voice: value === 'on' });
+    else if (name === 'voice') change({ voice: value === 'on' }, true);
     else if (name === 'address') change({ address: value });
     else if (name === 'element') {
       const found = knight.lab.find(value);

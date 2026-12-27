@@ -179,6 +179,7 @@ class Studio:
             "setting": lambda m: self.assistant.setting(m["name"], m["value"]),
             "key": lambda m: self._key(m["action"]),
             "report": lambda m: log.warning("page: %s", str(m["text"])[:600]),
+            "vitals": lambda m: log.info("page: %s", str(m["text"])[:600]),
         }
 
     # The window
