@@ -1,7 +1,8 @@
 """The conversation: when Knight is meant, what it does, and what it says.
 
 Speech reaches this module as text from the voice process. Nothing is acted on, shown or kept unless Knight was called
-by name, or was just talking with somebody, or is taking dictation.
+by name, or was just talking with somebody, or is taking dictation. There is one exception: a plain command that only
+changes Knight's own picture, such as "suit up", works without the name.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from typing import Any, Protocol
 
 from . import native, replies
 from .cloud import Cloud, Unreachable
-from .commands import Command, Context, called, normal, parse, proper
+from .commands import HARMLESS, Command, Context, called, normal, parse, proper, unaddressed
 from .desk import Desk
 from .guard import Guard
 
@@ -59,6 +60,8 @@ BREAKS = {"new line": "\n", "next line": "\n", "new paragraph": "\n\n"}
 class Assistant:
     #: After an answer, the name is not needed for this many seconds.
     FOLLOW = 8.0
+    #: How often, in seconds, somebody is reminded of the name.
+    REMIND = 25.0
 
     def __init__(self, page: Page, desk: Desk, voice: Speaker, clock: Callable[[], float] = time.monotonic) -> None:
         self.page = page
@@ -87,6 +90,7 @@ class Assistant:
         self._question = ""
         #: The utterance that is being heard, and the newest that was acted on.
         self._number = self._done = 0
+        self._reminded = -self.REMIND
         self._typed: list[str] = []
         self._waiting: tuple[int, float, float] | None = None
         self._state = ""
@@ -107,7 +111,10 @@ class Assistant:
         if kind == "heard":
             if message["number"] > self._done:
                 self._number = message["number"]
-                self.heard(message["text"], message["stage"], sound)
+                done = self._done
+                self.heard(message["text"], message["stage"], sound, message.get("guess", ""))
+                if message["stage"] != "running" or self._done != done:
+                    self._note(message, self._done != done)
         elif kind == "speech":
             if message["id"] == self._speaking:
                 log.debug("speech arrives")
@@ -228,10 +235,16 @@ class Assistant:
 
     # Hearing
 
-    def heard(self, text: str, stage: str, sound: bytes = b"") -> None:
+    def heard(self, text: str, stage: str, sound: bytes = b"", guess: str = "") -> None:
+        """`guess` is the command that was probably meant, when the text makes no sense."""
         if not self.on or not text:
             return
-        log.debug("%s: %s", stage, text)
+        log.debug("%s: %s%s", stage, text, f" (sounds like: {guess})" if guess else "")
+        if guess and not self.dictating:
+            if guess.endswith("?"):
+                self._remind(guess[:-1], asking=True)
+                return
+            text = guess
         rest = called(text)
         if self._speaking and normal(text if rest is None else rest) in ("stop", "quiet", "enough"):
             self._finish()
@@ -247,7 +260,11 @@ class Assistant:
             return
         attentive = self._hearing or self.clock() < self._attention or (self._speaking and self._talking)
         if rest is None and not attentive:
-            return
+            if stage == "running" or not (command := unaddressed(text, Context(lab=self.lab))):
+                return
+            if command.name not in HARMLESS:
+                self._remind(text)
+                return
         said = text if rest is None else rest
         text = proper(text)
         self._hearing = stage != "final"
@@ -259,7 +276,8 @@ class Assistant:
         if commands:
             self._hearing = False
             self._finish()
-            self._talking = True
+            # A command without the name is done, but it does not begin a conversation.
+            self._talking = attentive or rest is not None
             self.page.show("you", text)
             self.run(commands)
         elif stage == "final" and rest is not None:
@@ -273,6 +291,25 @@ class Assistant:
                 self.say(self.lines("unknown"))
         elif stage == "final":
             self._attention = 0.0
+
+    def _remind(self, text: str, asking: bool = False) -> None:
+        """A command for Windows without the name could come from the television. Say what is missing."""
+        if self.clock() - self._reminded > self.REMIND:
+            self._reminded = self.clock()
+            text = text[:1].lower() + text[1:].rstrip(" .!?")
+            self.page.show("knight", (f"Did you say “{text}”? " if asking else "") + f"Say my name first: “Knight, {text}”")
+
+    def _note(self, message: dict[str, Any], understood: bool) -> None:
+        """How quick it was goes into the log. What was said does not."""
+        if "took" in message:
+            log.info(
+                "voice: %s after %.1f s of speech, written down in %.2f s, %.2f s behind, %s",
+                message["stage"],
+                message["length"],
+                message["took"],
+                message["waiting"],
+                "understood" if understood else "nothing to do",
+            )
 
     def _finish(self) -> None:
         """This utterance was understood."""
@@ -435,7 +472,7 @@ class Assistant:
         return self.lines(reply) if reply else None
 
     def _do_suit(self, c: Command) -> str | None:
-        return self._tell_page(c, f"suit {c.value}")
+        return self._tell_page(c, "suit waiting" if c.value == "on" and not self.page.guard.sees else f"suit {c.value}")
 
     def _do_finish(self, c: Command) -> str | None:
         return self._tell_page(c, c.value if c.value in replies.LINES else None)

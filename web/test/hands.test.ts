@@ -49,16 +49,35 @@ describe('hand identity', () => {
   const FRAME = 33;
   const hand = (side: Side, x: number, y = -0.1) => detect(side, POSES.open, x, y);
 
-  it('shows one hand at once and a second one only after it proves itself', () => {
+  /** A tracker that already knows a right hand. */
+  const met = () => {
     const t = new HandTracker();
-    expect(t.update([hand('right', 0.3)], 0, ASPECT)).toHaveLength(1);
-    expect(t.update([hand('right', 0.3), hand('left', -0.3)], FRAME, ASPECT)).toHaveLength(1);
-    expect(t.update([hand('right', 0.3), hand('left', -0.3)], 2 * FRAME, ASPECT)).toHaveLength(1);
-    expect(t.update([hand('right', 0.3), hand('left', -0.3)], 3 * FRAME, ASPECT)).toHaveLength(2);
+    for (let i = -10; i < 0; i++) t.update([hand('right', 0.3)], i * FRAME, ASPECT);
+    return t;
+  };
+
+  it('shows a hand only after it proves itself, the first one and the second one', () => {
+    const t = new HandTracker();
+    const both = [hand('right', 0.3), hand('left', -0.3)];
+    expect(t.update([both[0]!], 0, ASPECT)).toHaveLength(0);
+    expect(t.update([both[0]!], FRAME, ASPECT)).toHaveLength(0);
+    expect(t.update(both, 2 * FRAME, ASPECT)).toHaveLength(1);
+    expect(t.update(both, 3 * FRAME, ASPECT)).toHaveLength(1);
+    expect(t.update(both, 4 * FRAME, ASPECT)).toHaveLength(2);
+  });
+
+  it('knows a hand again that was missing for a moment and moved on', () => {
+    const t = met();
+    const [before] = t.update([hand('right', 0.3)], 0, ASPECT);
+    for (let i = 1; i < 18; i++) expect(t.update([], i * FRAME, ASPECT)).toHaveLength(0);
+    const [after] = t.update([hand('right', 0.12)], 18 * FRAME, ASPECT);
+    expect(after?.id).toBe(before!.id);
+    // After such a gap the old movement counts for nothing.
+    expect(after?.fresh).toBe(true);
   });
 
   it('never shows a phantom that flickers', () => {
-    const t = new HandTracker();
+    const t = met();
     for (let i = 0; i < 60; i++) {
       const list = [hand('right', 0.3)];
       if (i % 3 !== 2) list.push(hand('left', -0.35));
@@ -67,7 +86,7 @@ describe('hand identity', () => {
   });
 
   it('merges one hand that is reported twice', () => {
-    const t = new HandTracker();
+    const t = met();
     const copy = { ...hand('right', 0.302), side: 'left' as const };
     for (let i = 0; i < 20; i++)
       expect(t.update([hand('right', 0.3), copy], i * FRAME, ASPECT)).toHaveLength(1);

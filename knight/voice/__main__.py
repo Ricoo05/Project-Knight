@@ -13,7 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .hearing import Ears
+from .hearing import BLOCK, Ears
+from .hearing import RATE as HEARD
 from .speaking import RATE, Mouth, sentences
 from .wire import Message, read, write
 
@@ -84,7 +85,19 @@ class Process:
                 if heard.number <= self.dropped:
                     continue
                 clip = (heard.sound * 32767).astype("<i2").tobytes() if self.clips and heard.stage == "final" else b""
-                self.send({"type": "heard", "stage": heard.stage, "text": heard.text, "number": heard.number}, clip)
+                self.send(
+                    {
+                        "type": "heard",
+                        "stage": heard.stage,
+                        "text": heard.text,
+                        "guess": heard.guess,
+                        "number": heard.number,
+                        "took": round(heard.took, 3),
+                        "waiting": round(heard.waiting + self.sound.qsize() * BLOCK / HEARD, 3),
+                        "length": round(len(heard.sound) / HEARD, 2),
+                    },
+                    clip,
+                )
             self.busy = ears.segments.speaking
 
     def speak(self) -> None:

@@ -36,6 +36,8 @@ export interface ControlStatus {
 
 /** Hands may leave the picture this long before control ends. */
 const AWAY = 2000;
+/** A shorter absence, in milliseconds, is a mistake of the network and interrupts nothing. */
+const MISSING = 260;
 
 export class DesktopControl {
   readonly pointer = new Pointer();
@@ -104,14 +106,14 @@ export class DesktopControl {
     const lead = hands.length === 1 ? hands[0]! : this.leader(hands);
     if (!lead) return this.both(hands, time, aspect);
     this.pairGap = null;
-    if (lead.side !== this.side || time - this.seen > 235) this.reset();
+    if (lead.side !== this.side || time - this.seen > MISSING) this.reset();
     this.side = lead.side;
     this.seen = time;
     return this.armed ? this.control(lead, time, aspect) : this.idle(lead, time);
   }
 
   private absent(time: number): ControlStatus {
-    if (time - this.seen > 130 && (this.side || this.pairGap !== null)) {
+    if (time - this.seen > MISSING && (this.side || this.pairGap !== null)) {
       this.reset();
       this.side = '';
     }
@@ -310,7 +312,7 @@ export class DesktopControl {
 
   /** Two active hands: either fist stops, spreading both index fingers zooms. */
   private both(hands: readonly ControlHand[], time: number, aspect: number): ControlStatus {
-    if (time - this.seen > 235) this.reset();
+    if (time - this.seen > MISSING) this.reset();
     if (this.press || this.dragging) {
       if (this.dragging) this.send({ type: 'up' });
       this.dragging = false;

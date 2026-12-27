@@ -1,8 +1,9 @@
 // Decides which detection is which hand from frame to frame.
 //
 // The network labels hands left or right and sometimes changes its mind, reports one hand twice, or invents a
-// second one. Identity here follows motion first and labels second. A second hand has to prove itself for a few
-// frames, so a phantom never gets a glove.
+// second one. In the dark, or when a hand moves fast, it also loses hands that are still there. Identity here follows
+// motion first and labels second. A new hand has to prove itself for a few frames, so a phantom never gets a glove,
+// and a hand that everybody knows may be missing for a while without becoming a stranger.
 
 import { clamp } from './math.ts';
 
@@ -44,10 +45,17 @@ interface State extends Track {
 }
 
 const PALM = [0, 5, 9, 13, 17];
-/** How long a hand may be missing before its identity is forgotten. */
+/** How long a hand may be missing before its identity is forgotten: one that just appeared, and a familiar one. */
 const MEMORY = 200;
-/** Frames before a second hand is believed. */
+const LOYALTY = 900;
+/** Frames that make a hand familiar. */
+const FAMILIAR = 6;
+/** Frames before a hand is believed. */
 const PROOF = 3;
+/** After a gap this long, the old movement says nothing about the new one. */
+const LAPSE = 250;
+/** Hand sizes a hand may move between two frames before it is taken for another one. */
+const LEAP = 1.1;
 
 const at = (d: Detection, i: number, aspect: number): [number, number] => [
   d.image[i * 3]! * aspect,
@@ -65,7 +73,7 @@ export class HandTracker {
 
   /** Returns the hands seen in this frame. `aspect` is image width divided by height. */
   update(found: readonly Detection[], time: number, aspect: number): Track[] {
-    this.tracks = this.tracks.filter((t) => time - t.time < MEMORY);
+    this.tracks = this.tracks.filter((t) => time - t.time < (t.age >= FAMILIAR ? LOYALTY : MEMORY));
     let list = found.slice(0, 2);
     if (list.length === 2 && this.same(list[0]!, list[1]!, aspect)) {
       const [a, b] = list as [Detection, Detection];
@@ -101,7 +109,7 @@ export class HandTracker {
       detection,
       time,
       age: 1,
-      tentative: this.tracks.length > 0,
+      tentative: true,
       fresh: true,
       vx: 0,
       vy: 0,
@@ -112,7 +120,8 @@ export class HandTracker {
 
   private follow(t: State, d: Detection, time: number, aspect: number): State {
     const dt = time - t.time;
-    if (dt > 4) {
+    if (dt > LAPSE) t.vx = t.vy = 0;
+    else if (dt > 4) {
       let x = 0;
       let y = 0;
       for (const i of PALM) {
@@ -124,7 +133,7 @@ export class HandTracker {
       t.vx += (clamp(x / dt, -0.006, 0.006) - t.vx) * 0.7;
       t.vy += (clamp(y / dt, -0.006, 0.006) - t.vy) * 0.7;
     }
-    t.fresh = false;
+    t.fresh = dt > LAPSE;
     t.detection = d;
     t.time = time;
     t.age++;
@@ -175,15 +184,16 @@ export class HandTracker {
       at(d, 17, aspect),
     ] as const;
     const turn = Math.hypot(u[0][0] - u[1][0] - u[2][0] + u[3][0], u[0][1] - u[1][1] - u[2][1] + u[3][1]);
-    return off / t.span + Math.min(0.35, (turn / t.span) * 0.4) + (t.side === d.side ? 0 : 0.18);
+    // The longer it was away, the further it may have gone.
+    const reach = 1 + Math.max(0, time - t.time - 70) / 250;
+    return off / t.span / reach + Math.min(0.35, (turn / t.span) * 0.4) + (t.side === d.side ? 0 : 0.18);
   }
 
   private assign(list: Detection[], time: number, aspect: number): (State | undefined)[] {
     const tracks = this.tracks;
-    const NEW = 1.1;
     const c = (t: State | undefined, d: Detection | undefined) =>
-      t && d ? Math.min(NEW, this.cost(t, d, time, aspect)) : NEW;
-    const pick = (t: State | undefined, d: Detection) => (c(t, d) < NEW ? t : undefined);
+      t && d ? Math.min(LEAP, this.cost(t, d, time, aspect)) : LEAP;
+    const pick = (t: State | undefined, d: Detection) => (c(t, d) < LEAP ? t : undefined);
     const [a, b] = list;
     const [u, v] = tracks;
     if (!a) return [];

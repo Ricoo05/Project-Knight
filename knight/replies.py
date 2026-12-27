@@ -14,6 +14,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "refused": ("Windows won't let me touch that one. Control released.",),
     "no hand": ("I need to see a hand first.",),
     "suit on": ("Suiting up.", "Armour on its way."),
+    "suit waiting": ("Ready. Show me your hands.",),
     "suit off": ("Armour off.",),
     "suit mode": ("The armour is only worn in the suit and hologram views.",),
     "crimson": ("Crimson and gold. A classic.",),

@@ -15,6 +15,7 @@ import { Suit, type SuitEvent } from '../render/suit.ts';
 import { type LiveHand, Vision } from '../vision/engine.ts';
 import { Visor } from '../visor/visor.ts';
 import type { HandsFrame } from '../workers/messages.ts';
+import { Journal } from './journal.ts';
 import { Pace } from './pace.ts';
 import { change, get, type Mode, notice, set, showing, useKnight } from './store.ts';
 
@@ -26,6 +27,10 @@ const DISPLAY_DELAY = 14;
 /** Never guess further ahead than this. */
 const HORIZON = 125;
 const FINGERTIP = 0.017;
+/** A hand that is missing for less than this many milliseconds was only blinked away by the network. */
+const BLINK = 240;
+/** Milliseconds between two camera pictures from which movement looks jerky. */
+const SLOW = 42;
 
 /** Everything about one hand that the instruments show. */
 export interface HandView {
@@ -69,6 +74,8 @@ export class Knight {
   bar: HTMLElement | null = null;
 
   private last = now();
+  private readonly journal: Journal;
+  private warned = false;
   private readonly elbow = new Float64Array(3);
   private lastBeat = 0;
   private stopped = false;
@@ -77,6 +84,7 @@ export class Knight {
   constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
     this.visor = new Visor(this);
+    this.journal = new Journal(this);
     this.lab = new Lab(this.stage);
     this.lab.listen(canvas, () => showing() === 'elements' && !!useLab.getState().place);
     this.control = new DesktopControl((action) => this.act(action));
@@ -179,6 +187,13 @@ export class Knight {
     return ready.length > 0;
   }
 
+  /** "Suit up": the armour comes on from the beginning, wherever somebody is and whatever was on before. */
+  suitUp() {
+    change({ worn: true }, true);
+    if (showing() === 'vision' || showing() === 'elements') set({ mode: 'suit', panel: null });
+    for (const s of SIDES) this.views[s].suit.again();
+  }
+
   nextFinish() {
     const names = ['crimson', 'steel', 'stealth', 'hologram'] as const;
     change({ finish: names[(names.indexOf(get().settings.finish) + 1) % names.length]! });
@@ -259,13 +274,26 @@ export class Knight {
     const { stage, vision } = this;
     stage.setVideo(frame.width, frame.height, Math.tan((vision.view * Math.PI) / 360));
     stage.showFrame(frame.frame);
-    const hands = [...vision.hands.values()].filter((h) => h.time === frame.time);
+    // Everything on screen is as quick as the camera, and in the dark a webcam takes its time.
+    if (!this.warned && vision.frames > 150 && frame.gain > 1.15 && frame.period > SLOW) {
+      this.warned = true;
+      const rate = Math.round(1000 / frame.period);
+      notice(
+        `Your camera only sees ${rate} pictures a second, because it is dark. A lamp in front of you helps.`,
+        9000,
+      );
+    }
+    vision.prune(now());
+    const known = [...vision.hands.values()];
+    const hands = known.filter((h) => h.time === frame.time);
     const aspect = frame.width / frame.height;
     for (const side of SIDES) {
-      const sign = hands.find((h) => h.side === side)?.seen.sign ?? null;
+      const sign = known.find((h) => h.side === side)?.seen.sign ?? null;
       if (get()[side] !== sign) set(side === 'left' ? { left: sign } : { right: sign });
     }
 
+    // One picture without a hand that was there a moment ago means nothing. Everything waits for the next one.
+    if (!hands.length && known.some((h) => frame.time - h.time < BLINK)) return;
     const list = hands.map((h) => ({ side: h.side, features: h.seen.features, image: h.seen.image }));
     if (showing() === 'elements' && !this.control.armed) {
       this.lab.handle(this.views, frame.time, this.point(hands, aspect, frame.time));
@@ -405,6 +433,7 @@ export class Knight {
     vision.meters.render.push(this.cost, t);
     const quality = this.pace.tick(t, camera === 'live' && document.visibilityState === 'visible');
     if (quality !== null) stage.applyQuality(quality);
+    this.journal.tick(t);
   };
 
   /** The light of the helmet stays on the face, or in the middle while there is none. */

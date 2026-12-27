@@ -112,15 +112,61 @@ def room(monkeypatch: pytest.MonkeyPatch) -> Room:
 
 
 def test_ignores_what_is_not_for_it(room: Room) -> None:
-    room.say("Suit up")
     room.say("The weather is nice")
+    room.say("Then we suit up and go to the party")
+    room.say("Fire")
     assert room.done() == [] and room.window.shown == [] and room.mouth.said == []
 
 
+def test_its_own_picture_needs_no_name(room: Room) -> None:
+    room.say("Suit up", "running")
+    assert room.done() == []
+    room.again("Suit up", "pause")
+    assert room.done() == [("suit", "on")]
+    # But that was no conversation.
+    room.say("What time is it")
+    assert len(room.mouth.said) == 1
+
+
+def test_windows_needs_the_name_and_says_so(room: Room) -> None:
+    room.say("Open Spotify.")
+    assert room.done() == [] and room.mouth.said == []
+    assert room.window.shown == [("knight", "Say my name first: “Knight, open Spotify”", True)]
+    room.say("Take control")
+    assert len(room.window.shown) == 1
+    room.now += Assistant.REMIND
+    room.say("Take control")
+    assert len(room.window.shown) == 2
+
+
 def test_does_what_it_is_told(room: Room) -> None:
-    room.say("Knight, suit up.")
+    room.window.guard.beat(1)
+    room.interrupt("Knight, suit up.")
     assert room.done() == [("suit", "on")]
     assert room.mouth.said == ["Suiting up."]
+
+
+def test_asks_for_a_hand_to_put_the_armour_on(room: Room) -> None:
+    room.say("Knight, suit up.")
+    assert room.done() == [("suit", "on")]
+    assert room.mouth.said == ["Ready. Show me your hands."]
+
+
+def test_the_log_knows_how_quick_it_was_but_not_what_was_said(room: Room, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    room.knight.message(
+        {
+            "type": "heard",
+            "text": "Knight, suit up",
+            "stage": "pause",
+            "number": 1,
+            "took": 0.1,
+            "waiting": 0.0,
+            "length": 1.3,
+        },
+        b"",
+    )
+    assert "pause after 1.3 s" in caplog.text and "understood" in caplog.text and "suit" not in caplog.text
 
 
 def test_acts_at_a_short_pause(room: Room) -> None:
@@ -163,7 +209,7 @@ def test_the_name_alone_opens_the_conversation(room: Room) -> None:
     room.quiet()
     room.now += Assistant.FOLLOW + 1
     room.knight.tick()
-    room.say("Suit down")
+    room.say("Mute")
     assert room.done() == [("suit", "on")]
 
 
@@ -305,3 +351,26 @@ def test_dictation_in_gujarati(room: Room) -> None:
     room.interrupt("Came so", "final", b"sound")
     wait(room)
     assert room.typed() == "કેમ છો?"
+
+
+def test_trusts_the_sound_when_the_words_make_no_sense(room: Room) -> None:
+    room.knight.message(
+        {"type": "heard", "text": "Night Sudan.", "stage": "pause", "number": 1, "guess": "Knight, suit up"}, b""
+    )
+    assert room.done() == [("suit", "on")]
+    assert room.window.shown[0] == ("you", "Knight, suit up", True)
+
+
+def test_never_guesses_while_it_writes(room: Room) -> None:
+    room.say("Knight, take dictation")
+    room.quiet()
+    room.knight.message({"type": "heard", "text": "See you down", "stage": "final", "number": 9, "guess": "suit up"}, b"")
+    assert room.done() == [] and room.typed() == "See you down"
+
+
+def test_asks_when_it_is_not_sure(room: Room) -> None:
+    message = {"type": "heard", "text": "Sudami.", "stage": "pause", "number": 1, "guess": "suit up?"}
+    room.knight.message(message, b"")
+    room.knight.message(message | {"stage": "final"}, b"")
+    assert room.done() == [] and room.mouth.said == []
+    assert room.window.shown == [("knight", "Did you say “suit up”? Say my name first: “Knight, suit up”", True)]

@@ -22,7 +22,7 @@ const DRAIN = 260;
 const THRUST = 0.5;
 const PAUSE = 700;
 /** A hand that comes back within this time never took its armour off. */
-const MEMORY = 1400;
+const MEMORY = 8000;
 
 export class Suit {
   assembly = 0;
@@ -41,6 +41,13 @@ export class Suit {
   /** Fires as soon as the hand is up, whatever it does. For the voice command. */
   fire() {
     this.request = true;
+  }
+
+  /** Puts the armour on from the beginning, with the whole show. For "suit up". */
+  again() {
+    this.assembly = 0;
+    this.charge = 0;
+    this.first = true;
   }
 
   get complete() {

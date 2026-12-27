@@ -202,7 +202,7 @@ _AFTER = re.compile(r"[ ,]*\b(?:please|for me|thank you|thanks|right now|right a
 
 def normal(text: str) -> str:
     """Lower case, no punctuation, digits for numbers, without politeness."""
-    text = text.lower().replace("’", "'").replace("%", " percent")
+    text = text.lower().replace("’", "'").replace("%", " percent").replace("per cent", "percent")
     text = re.sub(r",(?!\d)|(?<!\d),|\.+(?=\s|$)|(?<=\s)\.|^\.+|[!?;:\"“”]", " ", text)
     text = re.sub(r"\s+", " ", _numbers(text)).strip()
     for edge in (_BEFORE, _AFTER):
@@ -576,6 +576,17 @@ KNOWN = {
     "what can you do": Command("help"), "next finish": Command("finish", "next"),
 }  # fmt: skip
 
+#: These change nothing but Knight's own picture. They need no name, and a mistake does no harm.
+HARMLESS = ("suit", "finish", "fire", "view", "panel", "help", "lab")
+
+#: The recogniser compares what it hears with these when the words make no sense, see `voice/bias.py`. The number is how
+#: badly one may fit, as a logarithm. Everyday sentences start at -13.8. What reaches into Windows has to fit better.
+BY_SOUND = {k: -11.5 if c.name in HARMLESS and c.name != "help" else -7.0 for k, c in KNOWN.items()} | {
+    "elements": -11.5,
+    "show me how you see": -11.5,
+    "take the armour off": -11.5,
+}
+
 #: What the ear makes of short commands in some accents, collected with twelve voices.
 _HEARD = {
     **dict.fromkeys(("sudab", "sudap", "suit ab", "suit app", "suit a", "shoot up", "suitup", "sue tup"), "suit up"),
@@ -756,15 +767,46 @@ _CALLED = re.compile(
     rf"^\W*(?:(?:hey|hi|hello|ok|okay|yo|so|and|uh|um|alright|right)[ ,]+)?{_NAME}(?!-)\b[\s,.!?:;-]*", re.I
 )
 #: What the name sometimes turns into. Only counts in front of an exact command.
-_NEARLY = re.compile(
-    r"^\W*(?:light|might|mite|kite|nike|nate|nigh|nine|ninth|9th|9|knife|neat|nice|bite|neight)\b[\s,.!?:;-]*", re.I
+_ALMOST = (
+    "light|might|mite|kite|nike|nate|nigh|nine|ninth|9th|9|knife|neat|nice|bite|neight|naik|nait|nick|knit|mike|no|now|not"
 )
+_NEARLY = re.compile(rf"^\W*(?:{_ALMOST})\b[\s,.!?:;-]*", re.I)
+_SENTENCE = re.compile(r"[.!?]+\s+")
+_INSIDE = re.compile(rf"(?:\A\W*|[.!?]\s+)(?:(?:hey|hi|hello|ok|okay)[ ,]+)?{_NAME}(?!-)\b[\s,.!?:;-]*", re.I)
+#: The first word was the name, or was meant to be.
+NAMED = re.compile(rf"^(?:{_NAME}|{_ALMOST})\b", re.I)
 _CALLED_LAST = re.compile(rf"[\s,]+{_NAME}\W*\Z", re.I)
 _NIGHT_PHRASE = re.compile(r"^\W*night (?:time|mode|sky|shift|before|after|and day|club|out|light|vision goggles)\b", re.I)
 
 
 def called(text: str) -> str | None:
     """What was said to Knight, without the name. None if it was not addressed."""
+    rest = _addressed(text)
+    if rest is not None and (parse(rest) or not _SENTENCE.search(rest)):
+        return rest
+    # Somebody else was talking before or after: "... at ten tomorrow. Knight, suit up. Then we".
+    for m in reversed(list(_INSIDE.finditer(text))):
+        order = _order(_SENTENCE.split(text[m.end() :], maxsplit=1)[0].strip())
+        if parse(order) and not _NIGHT_PHRASE.match(text[m.start() :].lstrip(" .!?")):
+            return order
+    return rest
+
+
+def understood(text: str) -> bool:
+    rest = called(text)
+    return bool(parse(text if rest is None else rest))
+
+
+def unaddressed(text: str, context: Context | None = None) -> Command | None:
+    """A command that somebody gave without the name. Only whole sentences of a few plain words count."""
+    plain = normal(text)
+    if not 2 <= len(plain.split()) <= 6 or not (_exact(text) or _OPEN.match(plain)):
+        return None
+    commands = parse(text, context)
+    return commands[0] if len(commands) == 1 else None
+
+
+def _addressed(text: str) -> str | None:
     if (m := _CALLED.match(text)) and not _NIGHT_PHRASE.match(text):
         return _order(text[m.end() :].strip())
     if (m := _NEARLY.match(text)) and " " in (rest := _order(text[m.end() :].strip())) and _exact(rest):

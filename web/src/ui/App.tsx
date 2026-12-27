@@ -9,10 +9,10 @@ import {
   useState,
 } from 'react';
 import type { Knight } from '../app/knight.ts';
-import { change, type Progress, set, useKnight } from '../app/store.ts';
+import { change, get, type Progress, set, useKnight } from '../app/store.ts';
 import { hosted, toHost } from '../host/bridge.ts';
 import { useLab } from '../lab/lab.ts';
-import { FINISHES } from '../render/finishes.ts';
+import { FINISHES, type FinishName } from '../render/finishes.ts';
 import { bend } from '../visor/bend.ts';
 import { arrange, buttons, type ToolName } from '../visor/layout.ts';
 import { Explain } from './Explain.tsx';
@@ -58,6 +58,13 @@ export function App({ knight }: { knight: Knight }) {
 /** From pixels of the window to pixels of the page, which are larger in a large window. */
 export const shrink = <T extends Record<string, number>>(box: T, z: number) =>
   Object.fromEntries(Object.entries(box).map(([k, v]) => [k, v / z])) as T;
+
+/** A click on the finish that is already on puts the armour on again, for the show. */
+function wear(app: Knight, finish: FinishName) {
+  const { settings } = get();
+  if (settings.worn && settings.finish === finish) app.suitUp();
+  else change({ finish, worn: true });
+}
 
 /**
  * The controls of the visor. The graphics card draws them, these are the parts that can be clicked, pointed at with
@@ -159,7 +166,7 @@ function Controls() {
       </nav>
       <fieldset aria-label="Finish of the armour">
         {finishes.map((f) =>
-          spot(`finish ${f.id}`, FINISHES[f.id].label, f.box, () => change({ finish: f.id, worn: true }), {
+          spot(`finish ${f.id}`, FINISHES[f.id].label, f.box, () => wear(app, f.id), {
             'aria-pressed': finish === f.id,
           }),
         )}

@@ -45,6 +45,8 @@ Knight never touches your mouse before you hold the V sign or say "take control"
 
 Say "Knight", then what you want. After an answer you can go on for a few seconds without the name. Press Space to skip the name altogether.
 
+What only changes Knight's own picture works without the name: the armour, its finish, the views and the lab. Everything that touches Windows needs it, so that a film in the background cannot open programs.
+
 | Say | What happens |
 |---|---|
 | "Suit up", "Stealth finish", "Fire" | The armour |
@@ -69,12 +71,16 @@ Measured on a laptop (i7-10750H, RTX 2060, 60 Hz display) with a recorded 30 fps
 
 | Movement | First version, typical / worst | Now, typical / worst |
 |---|---|---|
-| Holding still | 4.5 / 16 | **1.9 / 5** |
+| Holding still | 4.5 / 16 | **1.9 / 6** |
 | Aiming slowly | 4.7 / 17 | **2.6 / 7** |
-| Reaching for something | 36.8 / 258 | **16.3 / 96** |
-| Waving | 86.8 / 218 | **34.8 / 99** |
+| Reaching for something | 36.8 / 258 | **17.2 / 96** |
+| Waving | 86.8 / 218 | **36.3 / 98** |
 
 Typical is the root mean square. `npm run bench` in `web/` repeats the comparison.
+
+- **Armour that stays on in the evening.** In a dark, blurred test picture with 15 frames a second and two fast hands, the gauntlets used to be on the screen 40 % and 23 % of the time. Now it is 100 % and 63 %. Knight brightens what the hand network sees, and remembers a hand for a moment when the network loses it. By day both stay on.
+- **Commands in a noisy room.** With a fan running, Knight has understood a command 0.3 to 0.6 seconds after you stop speaking. With other people talking close by it can take several seconds, and some commands are missed.
+- **"Suit up" in a noisy room.** Two short words are easily misheard, as "Sudan" for example. When the words make no sense, Knight compares the sound itself with the commands it knows. In 14 noisy recordings by seven synthetic voices, "suit up" used to work once. Now it works 11 times, and in the other three Knight asks. Of all 350 recorded commands it understands 314 instead of 250, and mistakes 6 for another command.
 
 ## Privacy
 
@@ -82,13 +88,13 @@ Typical is the root mean square. `npm run bench` in `web/` repeats the compariso
 - Without an OpenAI key, Knight sends nothing you say anywhere. If you ask it to search for something, your browser does that.
 - The page that sees the camera cannot reach the internet. That also stops the usage statistics that MediaPipe, the hand tracking library, would otherwise send to Google.
 - With an OpenAI key, sound and text go to OpenAI in two cases: while you dictate in Hindi or Gujarati, and when you called Knight and it did not understand. Camera pictures never do.
-- Settings, Knight's recorded answers and a log are in `%LOCALAPPDATA%\Project Knight`. What you say or type is not written to the log.
+- Settings, Knight's recorded answers and a log are in `%LOCALAPPDATA%\Project Knight`. The log holds measurements, such as pictures per second and how long a command took. What you say or type is not written to it.
 
 ## Limits
 
 - Windows does not let programs like this one control its sign-in screen, its permission prompts, or programs that run as administrator. Use the real mouse there.
-- Tracking gets worse in the dark, with gloves, and when your hands cover each other. The Vision view says when the picture is too dark.
-- Without a key, Knight understands English only. Noise and strong accents lead to mistakes.
+- Tracking gets worse in the dark, with gloves, and when your hands cover each other. In the dark many webcams also halve their frame rate, and then the hands move less smoothly. Knight tells you when that happens. A lamp in front of you helps most.
+- Without a key, Knight understands English only. Other people talking and strong accents still lead to mistakes.
 - Another program that keeps the graphics card busy costs pictures. Next to a Blender render, Knight dropped to 47 a second.
 - Atoms are drawn to be understood, not to scale. The lab says where a model simplifies.
 

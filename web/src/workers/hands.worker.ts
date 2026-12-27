@@ -6,6 +6,7 @@ import { features, nameSign } from '../core/gestures.ts';
 import { type HandPose, HandSolver } from '../core/hand-solver.ts';
 import { now } from '../core/time.ts';
 import { type Detection, HandTracker } from '../core/tracker.ts';
+import { Exposure } from './exposure.ts';
 import { loadEngine } from './mediapipe.ts';
 import type { HandsCommand, HandsFrame, SeenHand, WorkerNotice } from './messages.ts';
 import { sealNetwork } from './offline.ts';
@@ -18,6 +19,7 @@ let busy = false;
 let lastStamp = 0;
 const clock = new FrameClock();
 const tracker = new HandTracker();
+const exposure = new Exposure();
 const solvers = new Map<number, { solver: HandSolver; pose: HandPose | null; time: number }>();
 /** Recent differences between arrival and the camera's own timestamps. The smallest is the true offset. */
 const delays: number[] = [];
@@ -33,9 +35,10 @@ async function load(base: string) {
       canvas: new OffscreenCanvas(1, 1),
       runningMode: 'VIDEO',
       numHands: 2,
-      minHandDetectionConfidence: 0.55,
-      minHandPresenceConfidence: 0.55,
-      minTrackingConfidence: 0.5,
+      // Low, because a hand in motion or in the dark is hard to see. The tracker throws out what is not a hand.
+      minHandDetectionConfidence: 0.4,
+      minHandPresenceConfidence: 0.3,
+      minTrackingConfidence: 0.1,
     });
   let device = 'GPU';
   let made: GestureRecognizer;
@@ -49,6 +52,7 @@ async function load(base: string) {
   const blank = new OffscreenCanvas(1280, 720);
   blank.getContext('2d')!.fillRect(0, 0, 1280, 720);
   for (let i = 0; i < 4; i++) made.recognizeForVideo(blank.transferToImageBitmap(), ++lastStamp);
+  exposure.warm(blank);
   recognizer = made;
   post({ type: 'ready', detail: device });
 }
@@ -79,7 +83,7 @@ function process(frame: VideoFrame | ImageBitmap, stamp: number, tan: number) {
 
   const start = now();
   lastStamp = Math.max(lastStamp + 1, Math.round(stamp));
-  const found = recognizer.recognizeForVideo(frame, lastStamp);
+  const found = recognizer.recognizeForVideo(exposure.lighten(frame, width, height), lastStamp);
   const recognised = now();
 
   const detections = found.landmarks.map((points, i): Detection => {
@@ -149,6 +153,7 @@ function process(frame: VideoFrame | ImageBitmap, stamp: number, tan: number) {
       period: beat.period,
       missed: beat.missed,
       hands,
+      gain: exposure.gain,
       waited: start - arrived,
       network: recognised - start,
       solver: now() - recognised,
