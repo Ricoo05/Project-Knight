@@ -340,7 +340,11 @@ export class BodyRig {
         // Once wrong, it has to be right for a while before it counts again.
         this.wary[k] = wrong ? WARY : Math.max(0, this.wary[k]! - dt);
         known = this.wary[k] === 0;
-      } else if (torn) elbow.sub(shoulder).setLength(UPPER * TEAR * s).add(shoulder);
+      } else if (torn)
+        elbow
+          .sub(shoulder)
+          .setLength(UPPER * TEAR * s)
+          .add(shoulder);
     }
     if (!known && hand) {
       // At a desk the elbows are below the picture. Shoulder and hand leave only one natural place for them.
