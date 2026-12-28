@@ -109,6 +109,7 @@ const Group = ({ children }: { children: ReactNode }) => <div className="group">
 export function SettingsPanel() {
   const s = useKnight((k) => k.settings);
   const voice = useKnight((k) => k.voice);
+  const suited = useKnight((k) => k.suited);
   const key = useKnight((k) => k.key);
   const app = useApp();
   const [cameras, setCameras] = useState<{ id: string; label: string }[]>([]);
@@ -126,7 +127,13 @@ export function SettingsPanel() {
       </header>
       <div className="scroll">
         <Group>
-          <Switch name="Wear the armour" on={s.worn} onChange={(worn) => change({ worn })} />
+          <Switch name="Wear the gauntlets" on={s.worn} onChange={(worn) => change({ worn })} />
+          <Switch
+            name="Wear the whole suit"
+            note="Helmet, chest, arms and legs. The same as saying “Suit up”."
+            on={suited && s.worn}
+            onChange={(on) => (on ? app.suitUp() : set({ suited: false }))}
+          />
           <Switch name="Name objects in view" on={s.objects} onChange={(objects) => change({ objects })} />
           <Switch
             name="Hologram follows my head"

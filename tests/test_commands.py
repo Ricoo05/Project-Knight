@@ -15,6 +15,7 @@ from knight.commands import ELEMENTS, KNOWN, Command, Context, called, normal, p
         ("take off the armour", Command("suit", "off")),
         ("Stealth finish.", Command("finish", "stealth")),
         ("Make it red and gold", Command("finish", "crimson")),
+        ("Midnight blue finish", Command("finish", "midnight")),
         ("change the colour", Command("finish", "next")),
         ("Take control.", Command("control", "on")),
         ("can you take control of the mouse", None),

@@ -223,11 +223,12 @@ function Prompt() {
   const seen = useKnight((s) => !!(s.left || s.right));
   const mode = useKnight((s) => s.mode);
   const panel = useKnight((s) => s.panel);
+  const suited = useKnight((s) => s.suited);
   const [met, setMet] = useState(false);
   useEffect(() => {
     if (seen) setMet(true);
   }, [seen]);
-  if (!live || met || panel || mode === 'elements') return null;
+  if (!live || met || suited || panel || mode === 'elements') return null;
   return (
     <div className="prompt">
       <h1>Raise a hand</h1>

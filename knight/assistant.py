@@ -95,6 +95,8 @@ class Assistant:
         self._waiting: tuple[int, float, float] | None = None
         self._state = ""
         self._quit = 0.0
+        #: The whole suit is on, not only the gauntlets.
+        self.suited = False
 
     # Events
 
@@ -147,6 +149,8 @@ class Assistant:
             self.lines.address = str(value)[:24]
         elif name == "lab":
             self.lab = bool(value)
+        elif name == "suited":
+            self.suited = bool(value)
         self._tell()
 
     def use(self, cloud: Cloud | None) -> None:
@@ -242,8 +246,11 @@ class Assistant:
         log.debug("%s: %s%s", stage, text, f" (sounds like: {guess})" if guess else "")
         if guess and not self.dictating:
             if guess.endswith("?"):
-                self._remind(guess[:-1], asking=True)
-                return
+                # Putting the suit on does no harm, so while it is off a likely "suit up" is enough.
+                if guess != "suit up?" or self.suited:
+                    self._remind(guess[:-1], asking=True)
+                    return
+                guess = guess[:-1]
             text = guess
         rest = called(text)
         if self._speaking and normal(text if rest is None else rest) in ("stop", "quiet", "enough"):
@@ -472,7 +479,8 @@ class Assistant:
         return self.lines(reply) if reply else None
 
     def _do_suit(self, c: Command) -> str | None:
-        return self._tell_page(c, "suit waiting" if c.value == "on" and not self.page.guard.sees else f"suit {c.value}")
+        self.suited = c.value == "on"
+        return self._tell_page(c, f"suit {c.value}")
 
     def _do_finish(self, c: Command) -> str | None:
         return self._tell_page(c, c.value if c.value in replies.LINES else None)

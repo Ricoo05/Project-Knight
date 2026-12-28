@@ -218,10 +218,11 @@ WINDOW = r"(?: (?:the |this )?(?:window|app|application|program))?"
 ARROW = r"(?:the )?(up|down|left|right)(?: arrow| key| arrow key)?"
 TIMES = r"(?: (\d+)(?: times| steps)?| (twice|once|a bit|a little|a lot|more|further))?"
 FINISH = {
+    "midnight": "midnight|midnight blue|blue|blue and silver|navy|navy blue",
     "crimson": "crimson|red|red and gold|gold and red|classic|mark 3|mark 7|scarlet",
     "steel": "steel|silver|mark 2|metal|chrome",
     "stealth": "stealth|black|dark|night",
-    "hologram": "hologram|holographic|glass|blue|ghost",
+    "hologram": "hologram|holographic|glass|ghost",
 }
 
 Rule = tuple[re.Pattern[str], str, "str | Callable[[re.Match[str]], str]", "Callable[[re.Match[str]], int] | None"]
@@ -565,7 +566,7 @@ def _press(words: str) -> str | None:
 KNOWN = {
     "suit up": Command("suit", "on"), "suit down": Command("suit", "off"), "take control": Command("control", "on"),
     "release control": Command("control", "off"), "stealth finish": Command("finish", "stealth"),
-    "crimson finish": Command("finish", "crimson"), "steel finish": Command("finish", "steel"),
+    "midnight finish": Command("finish", "midnight"), "crimson finish": Command("finish", "crimson"), "steel finish": Command("finish", "steel"),
     "hologram finish": Command("finish", "hologram"), "vision mode": Command("view", "vision"),
     "hologram mode": Command("view", "hologram"), "periodic table": Command("view", "elements"),
     "fire repulsors": Command("fire"), "take dictation": Command("dictation", "on"),

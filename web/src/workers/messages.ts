@@ -86,7 +86,7 @@ export type HandsCommand =
   | { type: 'frame'; frame: VideoFrame | ImageBitmap; stamp: number; tan: number };
 
 export type ContextCommand =
-  { type: 'load'; base: string; frames: MessagePort } | { type: 'enable'; body: boolean; objects: boolean };
+  { type: 'load'; base: string; frames: MessagePort } | { type: 'enable'; body: number; objects: boolean };
 
 export type FaceCommand =
   | { type: 'load'; base: string; frames: MessagePort }

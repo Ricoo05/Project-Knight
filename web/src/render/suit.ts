@@ -16,6 +16,7 @@ export interface SuitInput {
 }
 
 export type SuitEvent = 'assemble' | 'complete' | 'release' | 'charged' | 'fire';
+export type BodyEvent = 'dress' | 'seal' | 'undress';
 
 const FULL_CHARGE = 520;
 const DRAIN = 260;
@@ -97,5 +98,68 @@ export class Suit {
       this.calm = PAUSE;
       emit('fire');
     }
+  }
+}
+
+/** How long the whole suit takes to close, and to open, in milliseconds. */
+const CLOSING = 4200;
+const OPENING = 1500;
+/** The gauntlets start first. */
+const LEAD = 450;
+
+/** The suit on the body over time: arms, chest, legs, helmet, and light in the visor at the end. */
+export class BodySuit {
+  assembly = 0;
+  /** Milliseconds since the visor shut. */
+  private shut = 0;
+  private wait = 0;
+
+  /** From the beginning. For "suit up". */
+  again() {
+    this.assembly = 0;
+    this.shut = 0;
+    this.wait = LEAD;
+  }
+
+  get complete() {
+    return this.assembly >= 1;
+  }
+
+  /** The chest lights up when its plates are there. */
+  get power() {
+    return clamp((this.assembly - 0.6) / 0.08);
+  }
+
+  /** The visor flickers once, then shines. */
+  get eyes() {
+    const t = this.shut;
+    if (t < 140) return 0;
+    if (t < 200) return 0.8;
+    if (t < 290) return 0.12;
+    return clamp((t - 290) / 260);
+  }
+
+  update(worn: boolean, present: boolean, dt: number, emit: (event: BodyEvent) => void) {
+    const before = this.assembly;
+    if (!worn) {
+      this.shut = 0;
+      if (before === 0) return;
+      if (before === 1) emit('undress');
+      this.assembly = Math.max(0, before - dt / OPENING);
+      return;
+    }
+    if (this.complete) {
+      this.shut += dt;
+      return;
+    }
+    // Nobody there: the suit waits, it does not close around nothing.
+    if (!present) return;
+    if (this.wait > 0) {
+      this.wait -= dt;
+      return;
+    }
+    if (before === 0) emit('dress');
+    this.assembly = Math.min(1, before + dt / CLOSING);
+    if (this.complete) emit('seal');
   }
 }

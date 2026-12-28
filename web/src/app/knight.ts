@@ -9,9 +9,11 @@ import type { Side } from '../core/tracker.ts';
 import { fromHost, hosted, toHost } from '../host/bridge.ts';
 import { Lab, useLab } from '../lab/lab.ts';
 import type { Part } from '../lab/model.ts';
+import { BodyRig, type Wrists } from '../render/body-rig.ts';
+import { FINISH_NAMES } from '../render/finishes.ts';
 import { HandRig } from '../render/rig.ts';
-import { type Actor, Stage } from '../render/stage.ts';
-import { Suit, type SuitEvent } from '../render/suit.ts';
+import { type Actor, type BodyActor, Stage } from '../render/stage.ts';
+import { type BodyEvent, BodySuit, Suit, type SuitEvent } from '../render/suit.ts';
 import { type LiveHand, Vision } from '../vision/engine.ts';
 import { Visor } from '../visor/visor.ts';
 import type { HandsFrame } from '../workers/messages.ts';
@@ -49,7 +51,7 @@ export interface HandView {
   facing: number;
 }
 
-export type KnightEvent = SuitEvent | 'finish' | 'armed' | 'released' | 'press' | 'mode';
+export type KnightEvent = SuitEvent | BodyEvent | 'finish' | 'armed' | 'released' | 'press' | 'mode';
 
 export class Knight {
   readonly vision = new Vision();
@@ -60,6 +62,8 @@ export class Knight {
   readonly lab: Lab;
   readonly control: DesktopControl;
   readonly views: Record<Side, HandView>;
+  /** The suit on the rest of the body. */
+  readonly body = { rig: new BodyRig(), suit: new BodySuit() };
   /** 0 to 1 while a pose is being held, and what it will do. */
   hold = { label: '', progress: 0 };
   /** Milliseconds from a camera frame to the picture that shows it, and how far ahead the hand was predicted. */
@@ -77,6 +81,8 @@ export class Knight {
   private readonly journal: Journal;
   private warned = false;
   private readonly elbow = new Float64Array(3);
+  private faceTime = 0;
+  private bodyTime = 0;
   private lastBeat = 0;
   private stopped = false;
   private hovered: HTMLElement | Part | null = null;
@@ -111,7 +117,7 @@ export class Knight {
       if (s.settings.objects !== old.settings.objects) this.watch();
       if (s.mode !== old.mode && s.mode !== 'elements') this.lab.table();
       if (showing(s) !== showing(old)) this.enter(showing(s));
-      else if (s.compact !== old.compact) this.watch();
+      else if (s.compact !== old.compact || s.suited !== old.suited) this.watch();
       if (s.mode !== old.mode || s.panel !== old.panel) this.place();
       if (s.settings.camera !== old.settings.camera || s.settings.view !== old.settings.view)
         void this.start();
@@ -187,15 +193,23 @@ export class Knight {
     return ready.length > 0;
   }
 
-  /** "Suit up": the armour comes on from the beginning, wherever somebody is and whatever was on before. */
+  /** "Suit up": the whole suit comes on from the beginning, wherever somebody is and whatever was on before. */
   suitUp() {
     change({ worn: true }, true);
+    set({ suited: true });
+    this.body.suit.again();
     if (showing() === 'vision' || showing() === 'elements') set({ mode: 'suit', panel: null });
     for (const s of SIDES) this.views[s].suit.again();
   }
 
+  /** "Suit down": everything comes off, the gauntlets too. */
+  suitDown() {
+    change({ worn: false }, true);
+    set({ suited: false });
+  }
+
   nextFinish() {
-    const names = ['crimson', 'steel', 'stealth', 'hologram'] as const;
+    const names = FINISH_NAMES;
     change({ finish: names[(names.indexOf(get().settings.finish) + 1) % names.length]! });
   }
 
@@ -228,10 +242,11 @@ export class Knight {
 
   /** Every view gets what it shows. The lens on the eye needs all pictures, a head-up tape does not. */
   private watch() {
-    const { compact, settings } = get();
+    const { compact, settings, suited } = get();
     const mode = showing();
-    const face = compact || mode === 'elements' ? 180 : mode === 'hologram' ? 70 : 0;
-    this.vision.enable({ face, body: true, objects: settings.objects });
+    const dressed = suited && (mode === 'suit' || mode === 'hologram');
+    const face = dressed ? 0 : compact || mode === 'elements' ? 180 : mode === 'hologram' ? 70 : 0;
+    this.vision.enable({ face, body: dressed ? 45 : 85, objects: settings.objects });
   }
 
   private view(side: Side): HandView {
@@ -417,7 +432,7 @@ export class Knight {
     this.light(dt);
     this.compose(dt);
     this.air.glide(at);
-    stage.draw(t, dt, actors);
+    stage.draw(t, dt, actors, this.dress(t, dt));
     if (this.bar) this.bar.style.transform = `scaleX(${this.hold.progress.toFixed(3)})`;
 
     if (this.control.armed && this.control.pointer.active) {
@@ -435,6 +450,35 @@ export class Knight {
     if (quality !== null) stage.applyQuality(quality);
     this.journal.tick(t);
   };
+
+  /** Moves the suit with the body, in the moment that the camera picture on screen shows. */
+  private dress(t: number, dt: number): BodyActor | null {
+    const { vision, stage, views } = this;
+    const { rig, suit } = this.body;
+    const { suited, settings, camera } = get();
+    const { latest, face, body } = vision;
+    if (camera !== 'live') {
+      rig.reset();
+      suit.update(suited, false, dt, (event) => this.onEvent(event, null));
+      return null;
+    }
+    const lens = {
+      tan: Math.tan((vision.view * Math.PI) / 360),
+      aspect: latest ? latest.width / latest.height : 16 / 9,
+    };
+    if (face && face.time !== this.faceTime) rig.seeFace(face, lens);
+    if (body && body.time !== this.bodyTime) rig.seeBody(body, lens);
+    this.faceTime = face?.time ?? 0;
+    this.bodyTime = body?.time ?? 0;
+    if (suit.assembly === 0 && !suited) return null;
+    const wrist = (v: HandView) => (v.live ? v.rig.kin.joints : null);
+    const wrists: Wrists = [wrist(views.right), wrist(views.left)];
+    rig.update(t - this.delay, dt, wrists);
+    suit.update(suited && settings.worn, rig.anybody, dt, (event) => this.onEvent(event, null));
+    const hidden = stage.view === 'vision' || showing() === 'elements' || !rig.anybody;
+    if (hidden || suit.assembly === 0) return null;
+    return { rig, assembly: suit.assembly, power: suit.power, eyes: suit.eyes };
+  }
 
   /** The light of the helmet stays on the face, or in the middle while there is none. */
   private light(dt: number) {

@@ -1,10 +1,14 @@
 # Project Knight
 
-Knight puts you inside a helmet. Your webcam finds your hands, and every movement of your fingers drives a pair of armoured gauntlets on the screen. The same hands can move the mouse of your computer, and you can simply talk to Knight. It answers.
+Knight puts you inside a helmet. Your webcam finds your hands, and every movement of your fingers drives a pair of armoured gauntlets on the screen. Say "suit up", and a whole suit of armour closes around you. The same hands can move the mouse of your computer, and you can simply talk to Knight. It answers.
 
 Everything runs on your own computer. No account, no key, no cloud.
 
 ![The view from inside the helmet, with both hands in crimson armour](docs/suit.jpg)
+
+![The whole suit: helm, shoulders, chest and gauntlets](docs/armour.jpg)
+
+The suit follows your head, shoulders, arms and, if you stand far enough away, your legs. It assembles piece by piece, and the visor shuts last. "Suit down" takes it off.
 
 | | |
 |---|---|
@@ -80,7 +84,7 @@ Typical is the root mean square. `npm run bench` in `web/` repeats the compariso
 
 - **Armour that stays on in the evening.** In a dark, blurred test picture with 15 frames a second and two fast hands, the gauntlets used to be on the screen 40 % and 23 % of the time. Now it is 100 % and 63 %. Knight brightens what the hand network sees, and remembers a hand for a moment when the network loses it. By day both stay on.
 - **Commands in a noisy room.** With a fan running, Knight has understood a command 0.3 to 0.6 seconds after you stop speaking. With other people talking close by it can take several seconds, and some commands are missed.
-- **"Suit up" in a noisy room.** Two short words are easily misheard, as "Sudan" for example. When the words make no sense, Knight compares the sound itself with the commands it knows. In 14 noisy recordings by seven synthetic voices, "suit up" used to work once. Now it works 11 times, and in the other three Knight asks. Of all 350 recorded commands it understands 314 instead of 250, and mistakes 6 for another command.
+- **"Suit up" in a noisy room.** Two short words are easily misheard, as "Sudan" for example. When the words make no sense, Knight compares the sound itself with the commands it knows. In 14 noisy recordings by seven synthetic voices, "suit up" used to work once. Now it is certain 11 times. The other three are likely ones: while the suit is off, that is enough and it goes on. Of all 350 recorded commands it understands 314 instead of 250, and mistakes 6 for another command.
 
 ## Privacy
 

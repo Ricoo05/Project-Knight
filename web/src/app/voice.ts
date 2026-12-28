@@ -72,6 +72,7 @@ export class VoiceLink {
       if (a.address !== b.address) this.tell('address', a.address);
       if (a.voice !== b.voice || s.voice !== old.voice) void this.listen();
       if (s.mode !== old.mode) this.tellLab();
+      if (s.suited !== old.suited) this.tell('suited', s.suited);
       if (s.voice === 'listening' && old.voice === 'idle') sound.play('hear');
     });
     useLab.subscribe((s, old) => {
@@ -189,6 +190,7 @@ export class VoiceLink {
       this.tell('address', settings.address);
       this.tell('sound', settings.sound);
       this.tell('voice', settings.voice);
+      this.tell('suited', get().suited);
     } else if (m.type === 'voice') {
       set((s) => ({
         voice: m.state as VoiceState,
@@ -210,7 +212,7 @@ export class VoiceLink {
     const { mode } = get();
     if (name === 'suit') {
       if (value === 'on') knight.suitUp();
-      else change({ worn: false }, true);
+      else knight.suitDown();
     } else if (name === 'finish') {
       if (value === 'next') knight.nextFinish();
       else change({ finish: value as FinishName, worn: true });
