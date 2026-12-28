@@ -84,6 +84,11 @@ const setups: Record<string, [HandPose, 1 | -1, number[] | null][]> = {
   ],
   close: [[pose(0.02, -0.07, -0.27, -8, -14, 20, 'relaxed'), 1, null]],
   sign: [],
+  // Hands on the body, measured a little too far away.
+  touch: [
+    [pose(0.07, -0.28, -0.8, -8, -6, 160, 'open'), -1, null],
+    [pose(-0.09, -0.02, -0.86, 8, -6, -160, 'pinch'), 1, null],
+  ],
   desk: [
     [pose(0.2, -0.2, -0.55, -8, -6, 160, 'open'), -1, null],
     [pose(-0.22, -0.18, -0.52, 8, -6, -160, 'open'), 1, null],
@@ -134,6 +139,7 @@ const loop = () => {
       const seen = observe(who, clock, LENS);
       body.seeFace(seen.face, LENS);
       body.seeBody(seen.body, LENS);
+      if (q.has('hands')) for (const r of [rigs[0]!, rigs[1]!]) r.approach(body.room(r.kin.joints));
       body.update(clock, 33, q.has('hands') ? [rigs[0]!.kin.joints, rigs[1]!.kin.joints] : [null, null]);
     }
     mannequin.pose(who);

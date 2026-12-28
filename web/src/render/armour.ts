@@ -116,6 +116,7 @@ uniform mat4 uSegments[${segments}];
 uniform sampler2D uParts;
 uniform float uAssembly;
 uniform float uSweep;
+uniform float uFront;
 flat varying vec4 vPart;   // order, random, heat of a landing plate, bone
 varying float vWear;
 varying vec3 vLocal;
@@ -368,6 +369,8 @@ export class Armour {
   power = 0;
   /** Light of the visor, 0 to 1. */
   eyes = 0;
+  /** Drawn in front of everything that is not. */
+  front = false;
   private readonly own: Uniforms;
   private readonly asset: ArmourAsset;
 
@@ -380,6 +383,7 @@ export class Armour {
       uSegments: { value: new Float32Array(kind.segments * 16) },
       uEyes: { value: 0 },
       uAssembly: { value: 1 },
+      uFront: { value: 0 },
       uPower: { value: 0 },
       uEtch: { value: asset.etch },
     };
@@ -431,6 +435,7 @@ export class Armour {
     this.own.uAssembly!.value = this.assembly;
     this.own.uPower!.value = this.power;
     this.own.uEyes!.value = this.eyes;
+    this.own.uFront!.value = this.front ? 1 : 0;
   }
 }
 
@@ -442,7 +447,12 @@ function patchSurface(shader: WebGLProgramParametersWithUniforms, uniforms: Unif
       '#include <beginnormal_vertex>',
       'setPlate(position);\nvec3 objectNormal = mat3(gSegment) * (gTurn * normal);',
     )
-    .replace('#include <begin_vertex>', 'vec3 transformed = (gSegment * vec4(gLocal, 1.)).xyz;');
+    .replace('#include <begin_vertex>', 'vec3 transformed = (gSegment * vec4(gLocal, 1.)).xyz;')
+    // A hand the camera sees has nothing in front of it: it gets the near half of the depth for itself.
+    .replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\ngl_Position.z = mix(gl_Position.z, .5 * (gl_Position.z - gl_Position.w), uFront);',
+    );
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${FRAGMENT_HEAD}`)
     .replace('#include <color_fragment>', surface(kind))

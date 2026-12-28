@@ -71,6 +71,22 @@ const WARY = 500;
 const FORGET = 900;
 const UP = new Vector3(0, 1, 0);
 
+/** The parts a hand can touch, as round bodies: part, middle and half its size, in metres. */
+const ROUND = [
+  [one('helmet'), 0, 0.03, -0.03, 0.1, 0.145, 0.15],
+  [one('neck'), 0, -0.01, 0, 0.08, 0.075, 0.08],
+  [one('chest'), 0, -0.055, -0.01, 0.23, 0.2, 0.135],
+  [one('abdomen'), 0, -0.095, -0.015, 0.19, 0.17, 0.115],
+  [one('pelvis'), 0, -0.08, -0.015, 0.2, 0.13, 0.12],
+  [pair('pauldron', 0), 0.027, 0.015, 0, 0.07, 0.085, 0.1],
+  [pair('pauldron', 1), -0.027, 0.015, 0, 0.07, 0.085, 0.1],
+] as const;
+
+/** Joints of a hand that stay in front of the suit, the room they need in metres, and how close they may come. */
+const TOUCH = [0, 4, 5, 8, 9, 12, 16, 17, 20];
+const ROOM = 0.025;
+const NEAREST = 0.55;
+
 export interface Lens {
   /** Tangent of half the horizontal field of view, and width by height of the picture. */
   tan: number;
@@ -283,6 +299,45 @@ export class BodyRig {
       this.arm(k, far, dt, wrists[k] ?? null);
       this.leg(k, far, dt, sure, tall);
     }
+  }
+
+  /** How many times as close a hand has to be so that it lies on the armour and not in it. 1 when it already does. */
+  room(joints: ArrayLike<number>) {
+    let k = 1;
+    for (const j of TOUCH) {
+      const far = -joints[j * 3 + 2]!;
+      const wall = this.surface(joints[j * 3]! / far, joints[j * 3 + 1]! / far);
+      k = Math.min(k, (wall - ROOM) / far);
+    }
+    return Math.max(NEAREST, k);
+  }
+
+  /** Distance of the armour behind a point of the picture, along the line of sight. Infinity beside the body. */
+  surface(x: number, y: number) {
+    let near = Number.POSITIVE_INFINITY;
+    for (const [i, cx, cy, cz, rx, ry, rz] of ROUND) {
+      if (this.shown[i]! < 0.5) continue;
+      m.fromArray(this.segments, i * 16);
+      const e = m.elements;
+      // The eye and the line of sight, measured in half sizes of the part.
+      let [p, q, r] = [0, 0, -1];
+      for (const [k, middle, half] of [
+        [0, cx, rx],
+        [4, cy, ry],
+        [8, cz, rz],
+      ] as const) {
+        const n = e[k]! ** 2 + e[k + 1]! ** 2 + e[k + 2]! ** 2;
+        const from = -(e[k]! * e[12]! + e[k + 1]! * e[13]! + e[k + 2]! * e[14]!) / n;
+        const o = (from - middle) / half;
+        const d = (e[k]! * x + e[k + 1]! * y - e[k + 2]!) / n / half;
+        p += d * d;
+        q += o * d;
+        r += o * o;
+      }
+      const root = q * q - p * r;
+      if (root > 0) near = Math.min(near, (-q - Math.sqrt(root)) / p);
+    }
+    return near;
   }
 
   /** Turns a line between two shoulders back to what a body can do. Returns by how much it was off, in radians. */

@@ -18,6 +18,8 @@ export interface Tuning {
   patient?: boolean;
   /** Seconds in which the step to a new measurement is hidden, see `HEAL`. Longer is smoother and later. */
   heal?: number;
+  /** Seconds after which a forecast that nothing confirms has come to rest. */
+  coast?: number;
 }
 
 /** Accelerations of an arm last about this long, in seconds. */
@@ -38,6 +40,7 @@ export class MotionFilter {
   readonly effort: Float64Array;
   /** 0 when the hand is still, 1 in fast motion. */
   open = 1;
+  readonly coast: number;
   private readonly tuning: Tuning;
   private readonly size: number;
   private readonly r: Float64Array;
@@ -48,6 +51,7 @@ export class MotionFilter {
 
   constructor(tuning: Tuning) {
     this.tuning = tuning;
+    this.coast = tuning.coast ?? COAST;
     this.size = tuning.noise.length;
     this.r = Float64Array.from(tuning.noise, (n) => n * n);
     this.rate = new Float64Array(this.size);
@@ -171,19 +175,21 @@ const LONGEST = 0.045;
 /** Something that comes back within this many milliseconds glides to where it is now. */
 const RETURN = 1000;
 
-const horizon = (age: number) => (age <= 0 ? age : COAST * (1 - Math.exp(-age / COAST)));
+const horizon = (age: number, coast: number) => (age <= 0 ? age : coast * (1 - Math.exp(-age / coast)));
 
 /** Travel of dimension `d` from the last sample to `age` seconds later, as shown on screen. */
 const outlook = (f: MotionFilter, d: number, age: number) => {
-  const h = horizon(age);
+  const h = horizon(age, f.coast);
   return f.rate[d]! * h + (h > 0 ? TRUST * f.effort[d]! * push(h) : 0);
 };
 
 /** Speed of that forecast. */
 const drift = (f: MotionFilter, d: number, age: number) => {
   if (age <= 0) return f.rate[d]!;
-  const h = horizon(age);
-  return Math.exp(-age / COAST) * (f.rate[d]! + TRUST * f.effort[d]! * EFFORT * (1 - Math.exp(-h / EFFORT)));
+  const h = horizon(age, f.coast);
+  return (
+    Math.exp(-age / f.coast) * (f.rate[d]! + TRUST * f.effort[d]! * EFFORT * (1 - Math.exp(-h / EFFORT)))
+  );
 };
 
 abstract class Timed {

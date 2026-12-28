@@ -1,9 +1,9 @@
 // One tracked hand over time. Poses arrive with the camera; the screen asks where the hand is at any moment.
 
 import { Smoothed, SmoothedTurn } from './filter.ts';
-import { ANGLES } from './hand-model.ts';
+import { ANGLES, LIMITS } from './hand-model.ts';
 import type { HandPose } from './hand-solver.ts';
-import { smoothstep } from './math.ts';
+import { clamp, smoothstep } from './math.ts';
 
 /** Landmark noise on the image plane, of log distance, of orientation and of joint angles. */
 const PLANE = 0.0006;
@@ -13,6 +13,12 @@ const ROLL = 0.016;
 const BEND = 0.04;
 /** The armour is large on screen, and a trembling one looks worse than a slightly late one. */
 const heal = 0.027;
+/**
+ * Where the hand is matters most: armour that trails it is seen at once. These numbers were found on recordings of the
+ * real network with known positions. Less agile and quicker to follow, it trails and trembles less than the reverse.
+ */
+const swift = 0.014;
+const coast = 0.2;
 
 /**
  * How far to trust the depth, tilt and fingers of one picture. When the network cannot even tell left from right, or
@@ -23,23 +29,31 @@ export const doubtful = (score: number, speed: number) =>
 
 export class HandEstimate {
   // The position on the image is known far better than the distance, so they are smoothed separately.
-  private readonly plane = new Smoothed({ noise: [PLANE, PLANE], calm: PLANE * 17, agile: 24, heal });
+  private readonly plane = new Smoothed({
+    noise: [PLANE, PLANE],
+    calm: PLANE * 17,
+    agile: 8,
+    heal: swift,
+    coast,
+  });
   private readonly distance = new Smoothed({ noise: [DISTANCE], calm: DISTANCE * 9, agile: 60, heal });
   private readonly turn = new SmoothedTurn({
     noise: [TILT, TILT, ROLL],
-    calm: ROLL * 12,
-    agile: 420,
+    calm: ROLL * 5,
+    agile: 40,
     patient: true,
-    heal,
+    heal: 0.02,
+    coast,
   });
   private readonly bend = Array.from({ length: 5 }, (_, f) => {
     const n = f === 0 ? 5 : 4;
     return new Smoothed({
       noise: new Array(n).fill(BEND),
       calm: BEND * 12,
-      agile: 1500,
-      patient: true,
-      heal,
+      // A finger is small and the network often wrong about it: a bold forecast would throw it about.
+      agile: 200,
+      coast: 0.12,
+      heal: 0.01,
     });
   });
   private readonly uv = new Float64Array(2);
@@ -88,6 +102,8 @@ export class HandEstimate {
       f.read(time, pose.angles.subarray(k, k + f.value.length));
       k += f.value.length;
     }
+    // No forecast bends a finger further than it goes.
+    for (let i = 0; i < ANGLES; i++) pose.angles[i] = clamp(pose.angles[i]!, LIMITS[i]![0], LIMITS[i]![1]);
     return pose;
   }
 
