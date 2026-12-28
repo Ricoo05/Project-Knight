@@ -175,8 +175,7 @@ const LONGEST = 0.045;
 /** Something that comes back within this many milliseconds glides to where it is now. */
 const RETURN = 1000;
 
-const horizon = (age: number, coast: number) =>
-  age <= 0 ? age : coast * (1 - Math.exp(-age / coast));
+const horizon = (age: number, coast: number) => (age <= 0 ? age : coast * (1 - Math.exp(-age / coast)));
 
 /** Travel of dimension `d` from the last sample to `age` seconds later, as shown on screen. */
 const outlook = (f: MotionFilter, d: number, age: number) => {
@@ -188,7 +187,9 @@ const outlook = (f: MotionFilter, d: number, age: number) => {
 const drift = (f: MotionFilter, d: number, age: number) => {
   if (age <= 0) return f.rate[d]!;
   const h = horizon(age, f.coast);
-  return Math.exp(-age / f.coast) * (f.rate[d]! + TRUST * f.effort[d]! * EFFORT * (1 - Math.exp(-h / EFFORT)));
+  return (
+    Math.exp(-age / f.coast) * (f.rate[d]! + TRUST * f.effort[d]! * EFFORT * (1 - Math.exp(-h / EFFORT)))
+  );
 };
 
 abstract class Timed {
