@@ -58,6 +58,15 @@ const TRUNK = 0.495;
 const HELMET = 1.06;
 /** The shoulders are this far behind the middle of the head. */
 const BEHIND = 0.035;
+/** From the shoulders up to the middle of the head. */
+const NECK = 0.225;
+/** How far shoulders can tilt and turn in front of a camera, in radians. */
+const TILT = 26 * RAD;
+const TURN = 62 * RAD;
+/** How far the shoulder plate may turn, in radians, and how much longer than a real arm bone may look. */
+const PLATE = 38 * RAD;
+const TEAR = 1.35;
+const WARY = 500;
 /** Milliseconds after which something that is not seen any more is not known any more. */
 const FORGET = 900;
 const UP = new Vector3(0, 1, 0);
@@ -97,6 +106,13 @@ export class BodyRig {
   private faceTime = Number.NEGATIVE_INFINITY;
   private bodyTime = Number.NEGATIVE_INFINITY;
   private sized = false;
+  /** How long the shoulders have made sense, 0 to 1, and how the chest hangs below the head. */
+  private trust = 1;
+  private settled = false;
+  private readonly hang = new Vector3();
+  private readonly line = new Vector3(1, 0, 0);
+  /** How far the hips can be believed, 0 to 1. */
+  private hips = 0;
   /** Depth of the shoulders as the network counts it. */
   private level = 0;
   /** Shown share of each part, so nothing pops in or out. */
@@ -107,6 +123,9 @@ export class BodyRig {
     last: new Vector3(),
     off: new Vector3(),
   }));
+  private readonly turns = Array.from({ length: 4 }, () => new Quaternion());
+  /** Milliseconds for which the elbow of each side is not believed. */
+  private readonly wary = [0, 0];
   private readonly at = new Float64Array(3);
   private readonly q4 = new Float64Array(4);
 
@@ -118,6 +137,9 @@ export class BodyRig {
     this.head.reset();
     this.turn.reset();
     this.shown.fill(0);
+    this.hips = 0;
+    this.trust = 1;
+    this.settled = false;
     for (const g of this.glides) {
       g.source = 0;
       g.off.set(0, 0, 0);
@@ -188,29 +210,53 @@ export class BodyRig {
     this.level = (r[2]! + l[2]!) / 2;
     lift(r, far + lean / 2, right);
     lift(l, far - lean / 2, left);
-    if (facing) {
-      const size = clamp(right.distanceTo(left) / SHOULDERS, 0.8, 1.3);
+    middle.addVectors(right, left).multiplyScalar(0.5);
+    across.subVectors(right, left);
+    const doubt = this.straighten(across);
+    if (facing && doubt < 0.1) {
+      const size = clamp(across.length() / SHOULDERS, 0.82, 1.3);
       this.scale += (size - this.scale) * (this.sized ? 1 - Math.exp(-dt / 700) : 1);
       this.sized = true;
     }
     const s = this.scale;
-    middle.addVectors(right, left).multiplyScalar(0.5);
-    across.subVectors(right, left);
-    const span = across.length() || 1;
-    across.multiplyScalar(1 / span);
+    const span = clamp(across.length(), 0.88 * SHOULDERS * s, 1.15 * SHOULDERS * s);
+    across.normalize();
+    if (facing) {
+      // Shoulders stay below the head, whatever arms in front of them make the network believe.
+      a.set(headAt.x, headAt.y - NECK * s, headAt.z - BEHIND);
+      b.subVectors(middle, a);
+      const off = b.length();
+      const free = (0.1 - 0.05 * smoothstep(0, 0.4, doubt)) * s;
+      if (off > free) b.multiplyScalar(free / off);
+      // While the shoulders are in doubt, the chest eases to where it should be. Otherwise it follows at once.
+      this.trust = doubt > 0.05 ? 0 : Math.min(1, this.trust + dt / 500);
+      const ease = this.settled ? Math.max(this.trust ** 3, 1 - Math.exp(-dt / 260)) : 1;
+      this.settled = true;
+      this.hang.lerp(b, ease);
+      this.line.lerp(across, ease).normalize();
+      middle.addVectors(a, this.hang);
+      across.copy(this.line);
+    }
+    right.copy(middle).addScaledVector(across, span / 2);
+    left.copy(middle).addScaledVector(across, -span / 2);
 
     // Upright, unless the hips say otherwise.
     const hips = Math.min(this.seen('hip', 0), this.seen('hip', 1));
-    const sure = smoothstep(0.35, 0.7, hips);
+    let sure = smoothstep(0.35, 0.7, hips);
     upward.copy(UP);
-    if (sure > 0) {
+    if (hips > 0) {
       lift(this.limb('hip', 0), far, a);
       lift(this.limb('hip', 1), far, b);
       hipMiddle.addVectors(a, b).multiplyScalar(0.5);
       hipAcross.subVectors(a, b).normalize();
       c.subVectors(middle, hipMiddle).normalize();
-      if (c.y > 0.2) upward.lerp(c, sure).normalize();
+      // Only hips that are where hips can be.
+      const long = middle.distanceTo(hipMiddle) / (TRUNK * s);
+      if (c.y < 0.82 || hipAcross.x < 0.45 || long < 0.6 || long > 1.4) sure = 0;
     }
+    this.hips += (sure - this.hips) * (1 - Math.exp(-dt / 180));
+    sure = this.hips < 0.01 ? 0 : this.hips;
+    if (sure > 0) upward.lerp(c, sure).normalize();
     frame(across, upward, chestQ);
     this.chest.set(0, -0.09, 0.1).multiplyScalar(s).applyQuaternion(chestQ).add(middle);
     this.put(one('chest'), true, dt, middle, chestQ, span / MODEL_SHOULDERS / 0.955, s, s);
@@ -237,6 +283,22 @@ export class BodyRig {
       this.arm(k, far, dt, wrists[k] ?? null);
       this.leg(k, far, dt, sure, tall);
     }
+  }
+
+  /** Turns a line between two shoulders back to what a body can do. Returns by how much it was off, in radians. */
+  private straighten(line: Vector3) {
+    const n = line.length();
+    const flat = Math.hypot(line.x, line.z);
+    const tilt = Math.atan2(line.y, flat);
+    const turn = Math.atan2(-line.z, line.x);
+    const [t, u] = [clamp(tilt, -TILT, TILT), clamp(turn, -TURN, TURN)];
+    const doubt = Math.max(Math.abs(tilt - t), Math.abs(turn - u));
+    // What makes no sense at all says nothing about left or right either.
+    const k = 1 - smoothstep(0.15, 0.9, doubt);
+    const [side, round] = [t * k, u * k];
+    line.set(Math.cos(side) * Math.cos(round), Math.sin(side), -Math.cos(side) * Math.sin(round));
+    line.multiplyScalar(n);
+    return doubt;
   }
 
   /** Pushes the matrix of one part, or folds it away. */
@@ -267,21 +329,34 @@ export class BodyRig {
     const shoulder = k === 0 ? right : left;
     const outward = c.set(k === 0 ? 1 : -1, 0, 0).applyQuaternion(chestQ);
     const elbowSeen = this.seen('elbow', k) > 0.3;
-    if (elbowSeen) this.bone(shoulder, this.limb('elbow', k), UPPER * s, far, elbow);
-    else if (hand) {
+    if (hand) wrist.set(hand[0]!, hand[1]!, hand[2]!);
+    let known = elbowSeen;
+    if (elbowSeen) {
+      this.bone(shoulder, this.limb('elbow', k), UPPER * s, far, elbow);
+      // An elbow that would tear the arm apart is a mistake. The hand is seen much better.
+      const torn = elbow.distanceTo(shoulder) > UPPER * TEAR * s;
+      if (hand) {
+        const wrong = torn || elbow.distanceTo(wrist) > FORE * TEAR * s;
+        // Once wrong, it has to be right for a while before it counts again.
+        this.wary[k] = wrong ? WARY : Math.max(0, this.wary[k]! - dt);
+        known = this.wary[k] === 0;
+      } else if (torn) elbow.sub(shoulder).setLength(UPPER * TEAR * s).add(shoulder);
+    }
+    if (!known && hand) {
       // At a desk the elbows are below the picture. Shoulder and hand leave only one natural place for them.
-      wrist.set(hand[0]!, hand[1]!, hand[2]!);
       bend(shoulder, wrist, UPPER * s, FORE * s, outward, elbow);
-    } else {
+    } else if (!known) {
       elbow.copy(shoulder).addScaledVector(down, UPPER * 0.98 * s);
       elbow.addScaledVector(outward, 0.05 * s);
     }
     const wristSeen = this.seen('wrist', k) > 0.3;
-    if (hand) wrist.set(hand[0]!, hand[1]!, hand[2]!);
-    else if (elbowSeen && wristSeen) this.bone(elbow, this.limb('wrist', k), FORE * s, far, wrist);
-    else wrist.copy(elbow).addScaledVector(down, FORE * 0.8 * s).addScaledVector(FRONT, FORE * 0.55 * s);
+    if (!hand && elbowSeen && wristSeen) this.bone(elbow, this.limb('wrist', k), FORE * s, far, wrist);
+    else if (!hand) {
+      wrist.copy(elbow).addScaledVector(down, FORE * 0.8 * s);
+      wrist.addScaledVector(FRONT, FORE * 0.55 * s);
+    }
     // What is known about an arm changes. Its place on screen glides to the better answer.
-    this.glide(k * 2, elbowSeen ? 1 : hand ? 2 : 3, elbow, shoulder, dt);
+    this.glide(k * 2, known ? 1 : hand ? 2 : 3, elbow, shoulder, dt);
     this.glide(k * 2 + 1, hand ? 1 : elbowSeen && wristSeen ? 2 : 3, wrist, shoulder, dt);
     this.remember('shoulder', k, shoulder);
     this.remember('elbow', k, elbow);
@@ -293,9 +368,9 @@ export class BodyRig {
     a.multiplyScalar(1 / upper);
     follow(chestQ, a, armQ);
     this.put(pair('arm', k), true, dt, shoulder, armQ, s, upper / UPPER, s);
-    // The shoulder plate goes along a part of the way.
-    q.copy(chestQ).slerp(armQ, 0.45);
-    this.put(pair('pauldron', k), true, dt, shoulder, q, s, s, s);
+    // The shoulder plate goes along a part of the way, but never flips open.
+    q.copy(chestQ).slerp(armQ, Math.min(0.45, PLATE / Math.max(0.01, chestQ.angleTo(armQ))));
+    this.put(pair('pauldron', k), true, dt, shoulder, this.soften(k, q, dt), s, s, s);
 
     b.subVectors(elbow, wrist);
     const fore = b.length() || 1;
@@ -312,7 +387,7 @@ export class BodyRig {
       frame(axle, y, hinge);
       q.slerp(hinge, smoothstep(0.25, 0.7, angle));
     }
-    this.put(pair('elbow', k), true, dt, elbow, q, s, s, s);
+    this.put(pair('elbow', k), true, dt, elbow, this.soften(2 + k, q, dt), s, s, s);
   }
 
   private leg(k: number, far: number, dt: number, sure: number, tall: number) {
@@ -337,7 +412,8 @@ export class BodyRig {
       this.put(pair('shin', k), true, dt, knee, foreQ, s, n / SHIN, s);
       q.copy(armQ).slerp(foreQ, 0.5);
       this.put(pair('knee', k), true, dt, knee, q, s, s, s);
-      follow(foreQ, a.copy(UP).lerp(y.set(0, 1, 0).applyQuaternion(foreQ), 0.4).normalize(), q);
+      y.set(0, 1, 0).applyQuaternion(foreQ);
+      follow(foreQ, a.copy(UP).lerp(y, 0.4).normalize(), q);
       this.put(pair('foot', k), true, dt, ankle, q, s, s, s);
     } else
       for (const name of ['shin', 'knee', 'foot'] as const)
@@ -356,6 +432,12 @@ export class BodyRig {
       d = Math.max(0.18, -from.z - deep * toCamera);
     }
     out.set(to[0]! * d, to[1]! * d, -d);
+  }
+
+  /** Plates over a joint turn softly: their exact turn shows less than a twitch would. */
+  private soften(i: number, to: Quaternion, dt: number) {
+    const now = this.turns[i]!;
+    return now.slerp(to, this.shown[pair('arm', i % 2)] ? 1 - Math.exp(-dt / 70) : 1);
   }
 
   private glide(i: number, source: number, at: Vector3, from: Vector3, dt: number) {

@@ -71,9 +71,8 @@ export function joints(p: Person): Record<string, Vector3> {
       .premultiply(turn);
     const down = new Vector3(0, -0.285 * s, 0).applyQuaternion(upper);
     out[`elbow${i}`] = out[`shoulder${i}`]!.clone().add(down);
-    const fore = upper.clone().multiply(
-      new Quaternion().setFromEuler(new Euler(-deg(bend), k * deg(around), 0, 'YXZ')),
-    );
+    const elbow = new Quaternion().setFromEuler(new Euler(-deg(bend), k * deg(around), 0, 'YXZ'));
+    const fore = upper.clone().multiply(elbow);
     out[`wrist${i}`] = out[`elbow${i}`]!.clone().add(new Vector3(0, -0.25 * s, 0).applyQuaternion(fore));
     out[`hip${i}`] = place(k * 0.098, -0.495, 0);
     out[`knee${i}`] = place(k * 0.11, -0.92, 0.01);

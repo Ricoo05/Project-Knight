@@ -66,6 +66,24 @@ describe('the suit on a body', () => {
     });
   }
 
+  test('stays upright when arms in front of the shoulders confuse the network', () => {
+    const rig = new BodyRig();
+    for (let t = 0; t < 1500; t += SHOW) {
+      const { face, body } = observe(person(), t, LENS);
+      // One shoulder above the other, as really happened with both arms in front of the face.
+      const p = body.points!;
+      p.set([0.62, 0.35], 12 * 4);
+      p.set([0.64, 0.9], 11 * 4);
+      rig.seeFace(face, LENS);
+      rig.seeBody(body, LENS);
+      rig.update(t, SHOW, NOBODY);
+    }
+    const up = new Vector3().setFromMatrixColumn(new Matrix4().fromArray(rig.segments, CHEST * 16), 1);
+    expect(up.normalize().y).toBeGreaterThan(0.85);
+    expect(spot(rig, CHEST).distanceTo(new Vector3(0, -0.22, -0.85))).toBeLessThan(0.12);
+    expect(rig.scale).toBeGreaterThan(0.8);
+  });
+
   test('knows how large somebody is', () => {
     expect(watch(still({ size: 0.9 }), 4000).scale).toBeGreaterThan(0.85);
   });
