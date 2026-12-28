@@ -17,7 +17,8 @@ import {
   WebGLRenderer,
 } from 'three';
 import { clamp, lerp } from '../core/math.ts';
-import { Armour, type ArmourAsset, ArmourLook, loadArmour } from './armour.ts';
+import { Armour, ArmourLook, loadArmour } from './armour.ts';
+import type { BodyRig } from './body-rig.ts';
 import { Compositor, GRIPS } from './compositor.ts';
 import type { FinishName } from './finishes.ts';
 import { Floor } from './floor.ts';
@@ -35,6 +36,15 @@ export interface Actor {
   shot: number;
   /** Mirrored image fractions of the 21 joints in the camera frame on screen, or null without one. */
   image: Float32Array | null;
+}
+
+/** The suit on the body. */
+export interface BodyActor {
+  rig: BodyRig;
+  assembly: number;
+  /** Light on the chest and in the visor, 0 to 1. */
+  power: number;
+  eyes: number;
 }
 
 /** Joints that hold the camera image to the armour. */
@@ -74,6 +84,7 @@ export class Stage {
   private readonly scene = new Scene();
   private readonly key = keyLight();
   private armours: Armour[] = [];
+  private suit!: Armour;
   private beams: Mesh<CylinderGeometry, ShaderMaterial>[] = [];
   private ratio = 1;
   private videoWidth = 1280;
@@ -110,30 +121,36 @@ export class Stage {
   }
 
   async load(base: string, finish: FinishName) {
-    const asset: ArmourAsset = await loadArmour(base);
+    const asset = await loadArmour(base);
     this.look = new ArmourLook(asset, finish);
     this.scene.environment = studioLight(this.renderer);
     this.scene.environmentIntensity = 1;
     this.scene.add(this.key, this.key.target, this.floor.group, this.guest);
     for (let i = 0; i < 2; i++) {
-      const a = new Armour(asset, this.look);
+      const a = new Armour(asset.gauntlet, this.look);
       this.armours.push(a);
       this.scene.add(a.group);
       const beam = makeBeam();
       this.beams.push(beam);
       this.scene.add(beam);
     }
-    for (const t of [asset.shade, asset.etch, asset.etchMirrored, asset.grain, asset.scratches])
-      this.renderer.initTexture(t);
+    this.suit = new Armour(asset.suit, this.look);
+    this.scene.add(this.suit.group);
+    for (const { shade, etch, etchMirrored } of [asset.gauntlet, asset.suit])
+      for (const t of [shade, etch, etchMirrored]) this.renderer.initTexture(t);
+    this.renderer.initTexture(asset.grain);
+    this.renderer.initTexture(asset.scratches);
   }
 
   /** Compiles every shader before the first real frame, so nothing stutters later. */
   async warmUp() {
+    this.suit.group.visible = true;
     for (const a of this.armours) a.group.visible = true;
     for (const b of this.beams) b.visible = true;
     this.floor.group.visible = true;
     await this.renderer.compileAsync(this.scene, this.camera);
     for (let i = 0; i < 2; i++) this.paint();
+    this.suit.group.visible = false;
     for (const a of this.armours) a.group.visible = false;
     for (const b of this.beams) b.visible = false;
     this.floor.group.visible = false;
@@ -211,7 +228,7 @@ export class Stage {
     return this.rect[2]! / (2 * this.tan * Math.max(0.1, depth));
   }
 
-  draw(time: number, dt: number, actors: readonly Actor[]) {
+  draw(time: number, dt: number, actors: readonly Actor[], body: BodyActor | null = null) {
     this.fit(dt);
     const u = this.compositor.final.uniforms;
     const ease = 1 - Math.exp(-dt / 160);
@@ -268,7 +285,16 @@ export class Stage {
       if (beam.visible) this.aimBeam(beam, rig, actor.shot);
       this.hold(i, actor);
     }
-    const { subject } = this;
+    const { subject, suit } = this;
+    suit.group.visible = !!body && body.assembly > 0 && this.view !== 'vision';
+    if (body && suit.group.visible) {
+      suit.assembly = body.assembly;
+      suit.power = body.power;
+      suit.eyes = body.eyes;
+      suit.placeBody(body.rig);
+      light++;
+      this.centre.add(body.rig.chest);
+    }
     if (subject) {
       light++;
       this.centre.add(subject.at);
@@ -276,6 +302,8 @@ export class Stage {
     if (light) {
       this.centre.multiplyScalar(1 / light);
       let spread = subject ? subject.at.distanceTo(this.centre) + subject.radius : 0.2;
+      if (body && suit.group.visible)
+        spread = Math.max(spread, body.rig.chest.distanceTo(this.centre) + 0.42 * body.rig.scale);
       for (let i = 0; i < 2; i++)
         if (actors[i] && this.armours[i]!.group.visible)
           spread = Math.max(

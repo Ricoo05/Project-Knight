@@ -39,6 +39,8 @@ export class FaceWatch {
   private readonly pen: Pen;
   private seen: FaceSeen | null = null;
   /** Eye, other eye, left, right, top and bottom of the face, in shares of the picture. */
+  /** How far the helmet hides the face, 0 to 1. */
+  private masked = 0;
   private readonly track = new Smoothed({ noise: Array(8).fill(0.0016), calm: 0.05, agile: 9 });
   private readonly now = new Float64Array(8);
   private readonly iris = { x: 0, y: 0, r: 8 };
@@ -174,9 +176,13 @@ export class FaceWatch {
     const age = time - this.since;
     pen.bent = 0;
     pen.depth = 0;
-    this.scan(age, face?.points ?? null);
+    if (this.masked < 0.5) this.scan(age, face?.points ?? null);
     pen.alpha = this.presence;
-    this.ring(l, time, ease((age - 500) / 900));
+    // Behind the closed visor there is no eye to follow.
+    const helmet = app.body.suit;
+    this.masked = approach(this.masked, get().suited && helmet.assembly > 0.72 ? 1 : 0, dt, 160);
+    pen.alpha = this.presence * (1 - this.masked);
+    if (this.masked < 0.98) this.ring(l, time, ease((age - 500) / 900));
     pen.drawn = 1;
     pen.alpha = this.presence;
     this.report(l, time, dt, ease((age - 900) / 700));

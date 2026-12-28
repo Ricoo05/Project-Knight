@@ -1,5 +1,5 @@
-// The gauntlet itself: one draw call per material and hand. The graphics card moves every plate, both with the
-// bones and while the suit assembles or changes its finish.
+// The armour itself: one draw call per material for each hand, and for the body. The graphics card moves every
+// plate, both with the bones and while the suit assembles or changes its finish.
 
 import {
   type BufferGeometry,
@@ -26,19 +26,36 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { BODY_SEGMENTS, type BodyRig } from './body-rig.ts';
 import { FINISHES, type FinishName, PARTS, type Part } from './finishes.ts';
 import { type HandRig, SEGMENTS } from './rig.ts';
 
-/** Side of the texture in millimetres, and of one tile of surface grain. */
-const SHEET = 673;
+/** One tile of surface grain in millimetres. */
 const TILE = 34;
 
+/** What differs between the gauntlets and the suit for the body. */
+export interface Kind {
+  name: 'gauntlet' | 'suit';
+  model: string;
+  segments: number;
+  /** Side of the texture in millimetres. */
+  sheet: number;
+}
+const GAUNTLET: Kind = { name: 'gauntlet', model: 'knight.glb', segments: SEGMENTS, sheet: 673 };
+const SUIT: Kind = { name: 'suit', model: 'suit.glb', segments: BODY_SEGMENTS, sheet: 2651 };
+
 export interface ArmourAsset {
+  kind: Kind;
   geometry: Record<Part, BufferGeometry>;
   parts: DataTexture;
   shade: Texture;
   etch: Texture;
   etchMirrored: Texture;
+}
+
+export interface Wardrobe {
+  gauntlet: ArmourAsset;
+  suit: ArmourAsset;
   grain: Texture;
   scratches: Texture;
 }
@@ -62,15 +79,24 @@ async function picture(url: string, grey: boolean, repeat = false) {
   return t;
 }
 
-export async function loadArmour(base: string): Promise<ArmourAsset> {
+export async function loadArmour(base: string): Promise<Wardrobe> {
   const at = (file: string) => `${base}static/gauntlet/${file}`;
-  const [model, shade, etch, etchMirrored, grain, scratches] = await Promise.all([
-    new GLTFLoader().loadAsync(at('knight.glb')),
-    picture(at('shade.webp'), true),
-    picture(at('etch.png'), true),
-    picture(at('etch-mirrored.png'), true),
+  const [gauntlet, suit, grain, scratches] = await Promise.all([
+    loadKind(base, GAUNTLET),
+    loadKind(base, SUIT),
     picture(at('grain.png'), false, true),
     picture(at('scratches.png'), true, true),
+  ]);
+  return { gauntlet, suit, grain, scratches };
+}
+
+async function loadKind(base: string, kind: Kind): Promise<ArmourAsset> {
+  const at = (file: string) => `${base}static/${kind.name}/${file}`;
+  const [model, shade, etch, mirrored] = await Promise.all([
+    new GLTFLoader().loadAsync(at(kind.model)),
+    picture(at('shade.webp'), true),
+    picture(at('etch.png'), true),
+    kind === GAUNTLET ? picture(at('etch-mirrored.png'), true) : null,
   ]);
   const geometry = {} as Record<Part, BufferGeometry>;
   model.scene.traverse((o) => {
@@ -81,12 +107,12 @@ export async function loadArmour(base: string): Promise<ArmourAsset> {
   const parts = new DataTexture(table, table.length / 4, 1, RGBAFormat, FloatType);
   parts.minFilter = parts.magFilter = NearestFilter;
   parts.needsUpdate = true;
-  return { geometry, parts, shade, etch, etchMirrored, grain, scratches };
+  return { kind, geometry, parts, shade, etch, etchMirrored: mirrored ?? etch };
 }
 
-const VERTEX_HEAD = /* glsl */ `
+const vertexHead = ({ segments }: Kind) => /* glsl */ `
 attribute vec4 _part;
-uniform mat4 uSegments[${SEGMENTS}];
+uniform mat4 uSegments[${segments}];
 uniform sampler2D uParts;
 uniform float uAssembly;
 uniform float uSweep;
@@ -111,13 +137,21 @@ void setPlate(vec3 p) {
   vec4 part = texelFetch(uParts, ivec2(id, 0), 0);
   vec3 dice = hash3(float(id));
   gSegment = uSegments[int(_part.x + .5)];
-  float k = clamp((uAssembly * 1.45 - part.w - dice.x * .1) / .35, 0., 1.);
+  #ifdef BODY
+    // Bigger plates come from further away, but never through the camera.
+    float k = clamp((uAssembly * 1.2 - part.w - dice.x * .05) / .15, 0., 1.);
+    vec3 outward = normalize(vec3(part.x, part.y * .4, part.z * .5) + vec3(1e-4, 0., 1e-4));
+    float reach = .16 + dice.z * .22;
+  #else
+    float k = clamp((uAssembly * 1.45 - part.w - dice.x * .1) / .35, 0., 1.);
+    vec3 outward = normalize(vec3(part.x, 0., part.z) + vec3(1e-4, 0., 1e-4));
+    float reach = .10 + dice.z * .12;
+  #endif
   float away = pow(1. - k, 2.4);
-  vec3 outward = normalize(vec3(part.x, 0., part.z) + vec3(1e-4, 0., 1e-4));
   gTurn = turnAbout(normalize(dice - .5), away * 3.4 * (dice.y - .2));
   float lifted = sin(clamp((uSweep * 1.35 - part.w) / .2, 0., 1.) * 3.1416) * .0035;
   gLocal = part.xyz + gTurn * (p - part.xyz) * smoothstep(0., .3, k)
-         + outward * (away * (.10 + dice.z * .12) + lifted) + vec3(0., away * (dice.x - .75) * .16, 0.);
+         + outward * (away * reach + lifted) + vec3(0., away * (dice.x - .75) * .16, 0.);
   if (k <= 0.) gLocal = vec3(0.);
   vPart = vec4(part.w, dice.y, k >= 1. ? 0. : smoothstep(.45, .98, k), _part.x);
   vWear = _part.w / 255.;
@@ -133,7 +167,7 @@ uniform sampler2D uEtch, uGrain, uScratches;
 uniform vec3 uColourA, uColourB, uLight, uRoom[4];
 uniform vec4 uSurfaceA, uSurfaceB;
 uniform vec2 uHologram;
-uniform float uSweep, uPower, uTime, uRoomMix, uAssembly;
+uniform float uSweep, uPower, uEyes, uTime, uRoomMix, uAssembly;
 vec4 gSurface;
 float gGroove, gMark, gWorn, gHologram, gFront;
 vec3 gBase;
@@ -144,9 +178,9 @@ vec3 roomLight(vec3 d) {
 }
 `;
 
-const SURFACE = /* glsl */ `
+const surface = ({ sheet }: Kind) => /* glsl */ `
   vec2 sheet = vAoMapUv;
-  vec2 fine = sheet * ${(SHEET / TILE).toFixed(3)};
+  vec2 fine = sheet * ${(sheet / TILE).toFixed(3)};
   vec3 grain = texture2D(uGrain, fine).rgb;
   float cloud = texture2D(uGrain, fine * .21 + vPart.y).b;
   float scratch = texture2D(uScratches, fine * .37 + vPart.yx).r;
@@ -184,6 +218,16 @@ const BUMP = /* glsl */ `
 
 const LAMPS = /* glsl */ `
   {
+    #ifdef KITE
+      // Knight's mark on the chest: a kite, cut like a stone.
+      vec2 q = (vLocal.xy - vec2(0., -.084)) * 1000.;
+      float d = abs(q.x) / 28. + (q.y > 0. ? q.y / 33.4 : -q.y / 52.4);
+      float core = smoothstep(.62, 0., d);
+      float edge = exp(-pow((d - .8) / .07, 2.));
+      float cut = exp(-pow(min(abs(q.x), abs(q.y)) / .55, 2.)) * step(d, .74);
+      float beat = .94 + .06 * sin(uTime * 1.7);
+      totalEmissiveRadiance += gBase * (.1 + uPower * beat * (1.1 + core * 7.5 + edge * 6.) * (1. - .55 * cut));
+    #endif
     #ifdef LENS
       vec2 q = (vLocal.xy - vec2(.0015, .047)) * 1000.;
       float r = length(q), a = atan(q.y, q.x);
@@ -195,7 +239,13 @@ const LAMPS = /* glsl */ `
       totalEmissiveRadiance += gBase * (.12 + core * (.7 + charge * 17.) + ring * vanes * (.8 + charge * 9.) + rim * (.3 + charge * 3.) + charge * charge * 1.1);
     #endif
     #ifdef STRIP
-      totalEmissiveRadiance += gBase * (2.6 + uPower * 3.5 + .3 * sin(uTime * 2.1));
+      #ifdef BODY
+        // The band of the visor wakes up last.
+        float lit = abs(vPart.w - 1.) < .5 ? uEyes * 1.5 : uPower;
+        totalEmissiveRadiance += gBase * (.05 + lit * (4.6 + .3 * sin(uTime * 2.1)));
+      #else
+        totalEmissiveRadiance += gBase * (2.6 + uPower * 3.5 + .3 * sin(uTime * 2.1));
+      #endif
     #endif
     totalEmissiveRadiance += uLight * (vPart.z * (.05 + 2.6 * vWear + 1.8 * gGroove) + gFront * (.05 + 2.4 * vWear + 1.5 * gGroove));
   }
@@ -214,19 +264,20 @@ const FINAL = /* glsl */ `
 
 type Uniforms = Record<string, { value: unknown }>;
 
-/** What both hands share: textures, light and the finish. */
+/** What all armour shares: textures, light and the finish. */
 export class ArmourLook {
   readonly shared: Uniforms;
   readonly parts: Record<Part, Uniforms>;
+  /** Trim of the body armour. */
+  readonly bodyTrim: Uniforms;
   current: FinishName;
   /** Progress of a change of finish, 0 to 1. */
   private sweep = 1;
   private next: FinishName | null = null;
 
-  constructor(asset: ArmourAsset, finish: FinishName) {
+  constructor(asset: Pick<Wardrobe, 'grain' | 'scratches'>, finish: FinishName) {
     this.current = finish;
     this.shared = {
-      uParts: { value: asset.parts },
       uGrain: { value: asset.grain },
       uScratches: { value: asset.scratches },
       uTime: { value: 0 },
@@ -250,6 +301,7 @@ export class ArmourLook {
       glow: blank(),
       light: blank(),
     };
+    this.bodyTrim = blank();
     this.write('A', finish);
     this.write('B', finish);
   }
@@ -300,6 +352,8 @@ export class ArmourLook {
       (this.parts[p][`uColour${slot}`]!.value as Color).setRGB(...f.colours[p]);
       (this.parts[p][`uSurface${slot}`]!.value as Vector4).set(...f.surfaces[p]);
     }
+    (this.bodyTrim[`uColour${slot}`]!.value as Color).setRGB(...(f.bodyTrim ?? f.colours.trim));
+    (this.bodyTrim[`uSurface${slot}`]!.value as Vector4).set(...f.surfaces.trim);
     const h = this.shared.uHologram!.value as Vector2;
     if (slot === 'A') h.x = f.hologram;
     else h.y = f.hologram;
@@ -312,13 +366,19 @@ export class Armour {
   assembly = 1;
   /** Charge of the palm light, 0 to 1 and beyond while firing. */
   power = 0;
+  /** Light of the visor, 0 to 1. */
+  eyes = 0;
   private readonly own: Uniforms;
   private readonly asset: ArmourAsset;
 
   constructor(asset: ArmourAsset, look: ArmourLook) {
     this.asset = asset;
+    const { kind } = asset;
+    const body = kind === SUIT;
     this.own = {
-      uSegments: { value: new Float32Array(SEGMENTS * 16) },
+      uParts: { value: asset.parts },
+      uSegments: { value: new Float32Array(kind.segments * 16) },
+      uEyes: { value: 0 },
       uAssembly: { value: 1 },
       uPower: { value: 0 },
       uEtch: { value: asset.etch },
@@ -331,14 +391,18 @@ export class Armour {
       });
       material.defines = {
         ...material.defines,
-        ...(part === 'glow' ? { LENS: '' } : part === 'light' ? { STRIP: '' } : {}),
+        ...(body ? { BODY: '' } : {}),
+        ...(part === 'glow' ? { [body ? 'KITE' : 'LENS']: '' } : part === 'light' ? { STRIP: '' } : {}),
       };
-      const uniforms = { ...look.shared, ...look.parts[part], ...this.own };
-      material.onBeforeCompile = (shader) => patchSurface(shader, uniforms);
-      material.customProgramCacheKey = () => `armour-${part === 'glow' || part === 'light' ? part : 'plate'}`;
+      const paint = body && part === 'trim' ? look.bodyTrim : look.parts[part];
+      const uniforms = { ...look.shared, ...paint, ...this.own };
+      material.onBeforeCompile = (shader) => patchSurface(shader, uniforms, kind);
+      const program = part === 'glow' || part === 'light' ? part : 'plate';
+      material.customProgramCacheKey = () => `${kind.name}-${program}`;
       const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-      depth.onBeforeCompile = (shader) => patchDepth(shader, uniforms);
-      depth.customProgramCacheKey = () => 'armour-depth';
+      depth.defines = { ...depth.defines, ...(body ? { BODY: '' } : {}) };
+      depth.onBeforeCompile = (shader) => patchDepth(shader, uniforms, kind);
+      depth.customProgramCacheKey = () => `${kind.name}-depth`;
       const mesh = new Mesh(asset.geometry[part], material);
       mesh.customDepthMaterial = depth;
       mesh.frustumCulled = false;
@@ -351,19 +415,29 @@ export class Armour {
   }
 
   place(rig: HandRig) {
-    (this.own.uSegments!.value as Float32Array).set(rig.segments);
-    this.own.uAssembly!.value = this.assembly;
-    this.own.uPower!.value = this.power;
+    this.take(rig.segments);
     this.own.uEtch!.value = rig.chirality > 0 ? this.asset.etch : this.asset.etchMirrored;
     this.group.matrix.makeScale(rig.chirality, 1, 1);
     this.group.matrixWorldNeedsUpdate = true;
   }
+
+  /** The body armour is built as the mirror shows it, so nothing is flipped. */
+  placeBody(rig: BodyRig) {
+    this.take(rig.segments);
+  }
+
+  private take(segments: Float32Array) {
+    (this.own.uSegments!.value as Float32Array).set(segments);
+    this.own.uAssembly!.value = this.assembly;
+    this.own.uPower!.value = this.power;
+    this.own.uEyes!.value = this.eyes;
+  }
 }
 
-function patchSurface(shader: WebGLProgramParametersWithUniforms, uniforms: Uniforms) {
+function patchSurface(shader: WebGLProgramParametersWithUniforms, uniforms: Uniforms, kind: Kind) {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+    .replace('#include <common>', `#include <common>\n${vertexHead(kind)}`)
     .replace(
       '#include <beginnormal_vertex>',
       'setPlate(position);\nvec3 objectNormal = mat3(gSegment) * (gTurn * normal);',
@@ -371,7 +445,7 @@ function patchSurface(shader: WebGLProgramParametersWithUniforms, uniforms: Unif
     .replace('#include <begin_vertex>', 'vec3 transformed = (gSegment * vec4(gLocal, 1.)).xyz;');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${FRAGMENT_HEAD}`)
-    .replace('#include <color_fragment>', SURFACE)
+    .replace('#include <color_fragment>', surface(kind))
     .replace(
       '#include <roughnessmap_fragment>',
       `float roughnessFactor = gSurface.y + (grain.b - .5) * .07 + (cloud - .5) * .06 + scratch * .1;
@@ -410,10 +484,10 @@ function patchSurface(shader: WebGLProgramParametersWithUniforms, uniforms: Unif
     .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${FINAL}`);
 }
 
-function patchDepth(shader: WebGLProgramParametersWithUniforms, uniforms: Uniforms) {
+function patchDepth(shader: WebGLProgramParametersWithUniforms, uniforms: Uniforms, kind: Kind) {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+    .replace('#include <common>', `#include <common>\n${vertexHead(kind)}`)
     .replace(
       '#include <begin_vertex>',
       'setPlate(position);\nvec3 transformed = (gSegment * vec4(gLocal, 1.)).xyz;',

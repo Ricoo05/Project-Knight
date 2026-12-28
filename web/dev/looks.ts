@@ -3,9 +3,29 @@ import { ANGLES, defaultShape } from '../src/core/hand-model.ts';
 import type { HandPose } from '../src/core/hand-solver.ts';
 import { qExp, qMul, RAD } from '../src/core/math.ts';
 import { now } from '../src/core/time.ts';
+import { Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
+import { joints, observe, type Person, person, poses } from '../test/synthetic-body.ts';
+import { BodyRig } from '../src/render/body-rig.ts';
 import type { FinishName } from '../src/render/finishes.ts';
 import { HandRig } from '../src/render/rig.ts';
 import { type Actor, Stage, type View } from '../src/render/stage.ts';
+
+class Mannequin {
+  readonly group = new Group();
+  private readonly balls = new Map<string, Mesh>();
+  pose(p: Person) {
+    for (const [name, at] of Object.entries(joints(p))) {
+      let m = this.balls.get(name);
+      if (!m) {
+        m = new Mesh(new SphereGeometry(name === 'head' ? 0.09 : 0.03, 24, 16), new MeshBasicMaterial({ color: 0xff8855, depthTest: false }));
+        m.renderOrder = 9;
+        this.balls.set(name, m);
+        this.group.add(m);
+      }
+      m.position.copy(at);
+    }
+  }
+}
 
 const q = new URLSearchParams(location.search);
 const BENDS: Record<string, number[][]> = {
@@ -46,6 +66,7 @@ function pose(x: number, y: number, z: number, roll: number, pitch: number, yaw:
   return { position: Float64Array.of(x, y, z), rotation: r, angles: Float64Array.from(BENDS[bend]!.flat().map((v) => v * RAD)).slice(0, ANGLES), error: 2 };
 }
 
+const LENS = { tan: 0.65, aspect: 16 / 9 };
 const stage = new Stage(document.querySelector('canvas')!);
 const shape = defaultShape();
 const setups: Record<string, [HandPose, 1 | -1, number[] | null][]> = {
@@ -63,6 +84,10 @@ const setups: Record<string, [HandPose, 1 | -1, number[] | null][]> = {
   ],
   close: [[pose(0.02, -0.07, -0.27, -8, -14, 20, 'relaxed'), 1, null]],
   sign: [],
+  desk: [
+    [pose(0.2, -0.2, -0.55, -8, -6, 160, 'open'), -1, null],
+    [pose(-0.22, -0.18, -0.52, 8, -6, -160, 'open'), 1, null],
+  ],
 };
 const showSign = (name: string) => {
   const [roll, pitch, yaw] = SIGNS[name]!;
@@ -76,7 +101,7 @@ stage.view = (q.get('view') ?? 'hologram') as View;
 const resize = () => stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 1.5));
 resize();
 addEventListener('resize', resize);
-await stage.load(new URL('/', location.href).href, (q.get('finish') ?? 'crimson') as FinishName);
+await stage.load(new URL('/', location.href).href, (q.get('finish') ?? 'midnight') as FinishName);
 if (q.has('photo')) {
   const b = await createImageBitmap(await (await fetch(q.get('photo')!)).blob());
   stage.setVideo(b.width, b.height, 0.65);
@@ -85,8 +110,15 @@ if (q.has('photo')) {
 }
 await stage.warmUp();
 let last = now();
+// A simulated person: grey bones where the body is, and the suit where the tracking puts it.
+const who: Person | null = q.has('body') ? { ...person(), ...poses[q.get('body')!] } : null;
+const body = new BodyRig();
+let suited = Number(q.get('suited') ?? 1);
+const mannequin = new Mannequin();
+if (who && q.has('bones')) stage.guest.add(mannequin.group);
+let clock = 0;
 let frames = 0;
-Object.assign(window, { showSign, stage, setAssembly: (v: number) => (assembly = v), frames: () => frames });
+Object.assign(window, { showSign, stage, setAssembly: (v: number) => (assembly = v), setSuited: (v: number) => (suited = v), rig: body, frames: () => frames });
 const loop = () => {
   const t = now();
   const dt = t - last;
@@ -95,7 +127,19 @@ const loop = () => {
     rigs[i]!.update(p, shape, side, arm, dt);
     return { rig: rigs[i]!, assembly, power, shot: Number(q.get('shot') ?? 99), image: null };
   });
-  stage.draw(t, dt, actors);
+  let dressed = null;
+  if (who) {
+    for (let i = 0; i < (frames ? 1 : 12); i++) {
+      clock += 33;
+      const seen = observe(who, clock, LENS);
+      body.seeFace(seen.face, LENS);
+      body.seeBody(seen.body, LENS);
+      body.update(clock, 33, q.has('hands') ? [rigs[0]!.kin.joints, rigs[1]!.kin.joints] : [null, null]);
+    }
+    mannequin.pose(who);
+    dressed = { rig: body, assembly: suited, power: suited > 0.65 ? 1 : 0, eyes: suited >= 1 ? 1 : 0 };
+  }
+  stage.draw(t, dt, who && !q.has('hands') ? [] : actors, dressed);
   frames++;
   if (frames === 30) document.title = 'ready';
   requestAnimationFrame(loop);

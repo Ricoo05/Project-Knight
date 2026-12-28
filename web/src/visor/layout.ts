@@ -90,7 +90,7 @@ export function arrange(w: number, h: number, mode: Mode, panel: Panel = null): 
     views: VIEWS.map((_, i) => ({ x: dial, y: first + i * step })),
     tools: TOOLS.map((_, i) => ({ x: cx + [-232, -184, 184, 232, 280][i]! * k, y: top + 30 * k })),
     finishes: finishes
-      ? FINISH_NAMES.map((_, i) => ({ x: right - (178 - i * 38) * k, y: first + 4 * step + 34 * k }))
+      ? FINISH_NAMES.map((_, i) => ({ x: right - (178 - i * 31) * k, y: first + 4 * step + 34 * k }))
       : [],
     open: {
       x0: left + 26 * k,
@@ -118,7 +118,7 @@ export function buttons(l: Layout) {
     tools: l.tools.map((p, i) => ({ id: TOOLS[i]!, box: box(p.x, p.y, 44 * k, 44 * k) })),
     finishes: l.finishes.map((p, i) => ({
       id: FINISH_NAMES[i]! as FinishName,
-      box: box(p.x, p.y, 38 * k, 52 * k),
+      box: box(p.x, p.y, 31 * k, 52 * k),
     })),
   };
 }

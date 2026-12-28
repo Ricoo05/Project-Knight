@@ -1,6 +1,6 @@
-// The looks of the gauntlet. Colours are linear RGB.
+// The looks of the armour. Colours are linear RGB.
 
-export type FinishName = 'crimson' | 'steel' | 'stealth' | 'hologram';
+export type FinishName = 'midnight' | 'crimson' | 'steel' | 'stealth' | 'hologram';
 export type Part = 'paint' | 'trim' | 'steel' | 'rubber' | 'glow' | 'light';
 export const PARTS: readonly Part[] = ['paint', 'trim', 'steel', 'rubber', 'glow', 'light'];
 
@@ -12,6 +12,8 @@ export interface Finish {
   label: string;
   note: string;
   colours: Record<Part, RGB>;
+  /** Trim of the body armour, where it differs from the gauntlets. */
+  bodyTrim?: RGB;
   surfaces: Record<Part, Surface>;
   /** 1 draws light instead of matter. */
   hologram: number;
@@ -27,7 +29,24 @@ const GLOW: Pick<Finish['surfaces'], 'glow' | 'light' | 'rubber'> = {
   light: [0, 0.3, 0, 0],
 };
 
+const SILVER: RGB = [0.6, 0.635, 0.68];
+
 export const FINISHES: Record<FinishName, Finish> = {
+  midnight: {
+    label: 'Midnight',
+    note: 'Deep blue lacquer and silver',
+    colours: {
+      paint: [0.012, 0.04, 0.135],
+      trim: SILVER,
+      steel: [0.105, 0.11, 0.12],
+      glow: LENS,
+      light: LENS,
+      ...UNDER,
+    },
+    surfaces: { paint: [0.55, 0.3, 1, 0.45], trim: [1, 0.25, 0, 0.3], steel: [1, 0.4, 0, 0.6], ...GLOW },
+    hologram: 0,
+    swatch: ['#1d3f86', '#c9d2dc'],
+  },
   crimson: {
     label: 'Crimson',
     note: 'Red lacquer over steel, brushed gold',
@@ -39,6 +58,7 @@ export const FINISHES: Record<FinishName, Finish> = {
       light: LENS,
       ...UNDER,
     },
+    bodyTrim: SILVER,
     surfaces: { paint: [0.5, 0.33, 1, 0.5], trim: [1, 0.27, 0, 0.35], steel: [1, 0.4, 0, 0.6], ...GLOW },
     hologram: 0,
     swatch: ['#a81420', '#d9ab6a'],

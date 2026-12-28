@@ -30,7 +30,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  finish: 'crimson',
+  finish: 'midnight',
   worn: true,
   reach: DEFAULT_REACH,
   voice: true,
@@ -79,6 +79,8 @@ export interface Interface {
   panel: Panel;
   stage: StageId | null;
   armed: boolean;
+  /** The whole suit is on, not only the gauntlets. */
+  suited: boolean;
   compact: boolean;
   immersive: boolean;
   hosted: boolean;
@@ -96,11 +98,15 @@ export interface Interface {
   settings: Settings;
 }
 
-const STORED = 'knight.settings.2';
+const STORED = 'knight.settings.3';
+const FORMER = 'knight.settings.2';
 
 function load(): Settings {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORED) ?? '{}') as Partial<Settings>;
+    const former = JSON.parse(localStorage.getItem(FORMER) ?? '{}') as Partial<Settings>;
+    // Crimson was what everybody started with. The suit comes in midnight blue.
+    if (former.finish === 'crimson') delete former.finish;
+    const saved = JSON.parse(localStorage.getItem(STORED) ?? 'null') ?? former;
     const known = Object.fromEntries(
       Object.entries(DEFAULTS).map(([k, v]) => {
         const s = saved[k as keyof Settings];
@@ -121,6 +127,7 @@ export const useKnight = create<Interface>()(() => ({
   panel: null,
   stage: null,
   armed: false,
+  suited: false,
   compact: false,
   immersive: false,
   hosted: false,

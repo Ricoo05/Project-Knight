@@ -155,6 +155,38 @@ const SOUNDS = {
       0.4,
     );
   },
+  dress: (c, out, t) => {
+    // Plates close from the arms to the legs, over a motor that climbs.
+    servo(1.7, 70, 150, 1.1)(c, out, t);
+    servo(1.6, 95, 210, 0.9)(c, out, t + 1.4);
+    servo(1.0, 160, 300, 0.7)(c, out, t + 2.8);
+    for (let i = 0; i < 34; i++)
+      latch(0.5 + ((i * 7) % 5) * 0.11 + i * 0.006, 0.26 + ((i * 3) % 4) * 0.07)(
+        c,
+        out,
+        t + 0.25 + i * 0.108 + ((i * 13) % 7) * 0.009,
+      );
+  },
+  seal: (c, out, t) => {
+    // The visor shuts, then the light comes on.
+    latch(0.42, 1.3)(c, out, t);
+    latch(0.6, 0.8)(c, out, t + 0.05);
+    const g = gain(
+      c,
+      out,
+      [
+        [0.3, 0.07],
+        [1.1, 0.001],
+      ],
+      t + 0.12,
+    );
+    tone(c, g, 'sine', 90, 220, t + 0.12, 0.9);
+    tone(c, g, 'sine', 330, 495, t + 0.12, 0.9);
+  },
+  undress: (c, out, t) => {
+    servo(1.3, 280, 80, 1)(c, out, t);
+    for (let i = 0; i < 14; i++) latch(1.1 - i * 0.04, 0.35)(c, out, t + i * 0.085);
+  },
   release: (c, out, t) => {
     servo(0.7, 260, 90, 1)(c, out, t);
     for (let i = 0; i < 7; i++) latch(1.1 - i * 0.06, 0.4)(c, out, t + i * 0.075);

@@ -173,8 +173,8 @@ export class Vision {
     this.set('off');
   }
 
-  /** `face` is the shortest time between two looks at it, in milliseconds. */
-  enable({ face, ...others }: { face: number; body: boolean; objects: boolean }) {
+  /** `face` and `body` are the shortest times between two looks at them, in milliseconds. */
+  enable({ face, ...others }: { face: number; body: number; objects: boolean }) {
     this.context?.postMessage({ type: 'enable', ...others } satisfies ContextCommand);
     this.faceWorker?.postMessage({ type: 'pace', every: face } satisfies FaceCommand);
   }

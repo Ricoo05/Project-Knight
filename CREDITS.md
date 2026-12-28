@@ -17,7 +17,7 @@ What Knight is built with, where it comes from, and under which licence. Texts a
 | Element data | The periodic table | [PubChem](https://pubchem.ncbi.nlm.nih.gov/periodic-table/), National Library of Medicine, converted by `web/tools/elements.ts` | Public data |
 | Coastlines | The small world map | [Natural Earth](https://www.naturalearthdata.com/) through [world-atlas 2.0.2](https://github.com/topojson/world-atlas), simplified by `web/tools/world.ts` | Public domain, [ISC](licenses/world-atlas.txt) |
 
-The gauntlets, the helmet, the icons and the sounds were made for Knight.
+The gauntlets, the suit, the helmet, the icons and the sounds were made for Knight.
 
 The hand positions in `web/test/landmarks.json` were measured in the sample photographs of the MediaPipe documentation. The photographs are not included.
 

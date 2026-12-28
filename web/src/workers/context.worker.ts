@@ -13,8 +13,10 @@ type Job = 'body' | 'objects' | 'light';
 
 /** Wished time between two runs of a job, in milliseconds. */
 const EVERY: Record<Job, number> = { body: 85, objects: 900, light: 400 };
-/** Share of one processor core this worker may use. */
+/** Share of one processor core this worker may use, and while it has to follow a body closely. */
 const DUTY = 0.5;
+const CLOSE = 0.85;
+let duty = DUTY;
 
 const wanted: Record<Job, boolean> = { body: true, objects: true, light: true };
 const last: Record<Job, number> = { body: 0, objects: 0, light: 0 };
@@ -130,7 +132,7 @@ function work({ data }: MessageEvent<{ frame: VideoFrame; time: number }>) {
     frame.close();
   }
   const spent = now() - start;
-  setTimeout(() => frames?.postMessage('next'), Math.min(200, spent / DUTY - spent));
+  setTimeout(() => frames?.postMessage('next'), Math.min(200, spent / duty - spent));
 }
 
 async function load(base: string) {
@@ -155,7 +157,8 @@ async function load(base: string) {
 
 self.onmessage = ({ data }: MessageEvent<ContextCommand>) => {
   if (data.type === 'enable') {
-    wanted.body = data.body;
+    EVERY.body = data.body;
+    duty = data.body < 60 ? CLOSE : DUTY;
     wanted.objects = data.objects;
     return;
   }

@@ -23,7 +23,7 @@ CODES = {"english": "en", "hindi": "hi", "gujarati": "gu"}
 
 #: Every command that may come from outside, and the values it may have. None means any short text.
 ALLOWED: dict[str, tuple[str, ...] | None] = {
-    "suit": ("on", "off"), "finish": ("crimson", "steel", "stealth", "hologram", "next"), "fire": ("",),
+    "suit": ("on", "off"), "finish": ("midnight", "crimson", "steel", "stealth", "hologram", "next"), "fire": ("",),
     "view": ("suit", "hologram", "vision", "elements"), "control": ("on", "off"), "window": ("mini", "studio", "immersive"),
     "panel": ("settings", "close"), "help": ("",), "camera": ("on", "off"), "element": tuple(ELEMENTS),
     "open": None, "site": None, "search": None, "type": None, "keys": None, "dictation": ("on", "off", "english", "hindi", "gujarati"),

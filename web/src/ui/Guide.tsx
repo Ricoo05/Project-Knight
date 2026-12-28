@@ -22,8 +22,8 @@ const SIGNS: [string, string, string][] = [
 ];
 
 const PHRASES: [string, string][] = [
-  ['“Suit up”', 'Puts the armour on. “Suit down” takes it off. Works without my name.'],
-  ['“Stealth finish”', 'Or crimson, steel, hologram.'],
+  ['“Suit up”', 'The whole suit closes around you. “Suit down” takes it off. Works without my name.'],
+  ['“Stealth finish”', 'Or midnight, crimson, steel, hologram.'],
   ['“Fire”', 'Fires the palm light.'],
   ['“Take control”', 'Your hand becomes the mouse. “Stop” ends it.'],
   ['“Open Spotify”', 'Starts any program you have installed.'],

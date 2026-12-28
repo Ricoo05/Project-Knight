@@ -146,10 +146,10 @@ def test_does_what_it_is_told(room: Room) -> None:
     assert room.mouth.said == ["Suiting up."]
 
 
-def test_asks_for_a_hand_to_put_the_armour_on(room: Room) -> None:
+def test_the_whole_suit_needs_no_hand(room: Room) -> None:
     room.say("Knight, suit up.")
     assert room.done() == [("suit", "on")]
-    assert room.mouth.said == ["Ready. Show me your hands."]
+    assert room.mouth.said == ["Suiting up."]
 
 
 def test_the_log_knows_how_quick_it_was_but_not_what_was_said(room: Room, caplog: pytest.LogCaptureFixture) -> None:
@@ -368,7 +368,16 @@ def test_never_guesses_while_it_writes(room: Room) -> None:
     assert room.done() == [] and room.typed() == "See you down"
 
 
+def test_a_likely_suit_up_is_enough_while_the_suit_is_off(room: Room) -> None:
+    message = {"type": "heard", "text": "Sudami.", "stage": "pause", "number": 1, "guess": "suit up?"}
+    room.knight.message(message, b"")
+    room.knight.message(message | {"stage": "final"}, b"")
+    assert room.done() == [("suit", "on")]
+    assert room.window.shown[0] == ("you", "suit up", True)
+
+
 def test_asks_when_it_is_not_sure(room: Room) -> None:
+    room.knight.setting("suited", True)
     message = {"type": "heard", "text": "Sudami.", "stage": "pause", "number": 1, "guess": "suit up?"}
     room.knight.message(message, b"")
     room.knight.message(message | {"stage": "final"}, b"")
