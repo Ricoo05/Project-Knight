@@ -26,8 +26,10 @@ const SIDES: readonly Side[] = ['left', 'right'];
 const FIT = 1.07;
 /** From drawing a picture to seeing it on the display. */
 const DISPLAY_DELAY = 14;
+/** A webcam needs time to expose and send a picture before it reaches this program. This much is made up for. */
+const CAMERA_DELAY = 15;
 /** Never guess further ahead than this. */
-const HORIZON = 125;
+const HORIZON = 140;
 const FINGERTIP = 0.017;
 /** A hand that is missing for less than this many milliseconds was only blinked away by the network. */
 const BLINK = 240;
@@ -528,7 +530,7 @@ export class Knight {
     const { seen } = live;
     const mode = showing();
     // The vision view shows exactly what was measured, on the frame it was measured in.
-    const guess = Math.min(at, live.time + HORIZON);
+    const guess = Math.min(at + CAMERA_DELAY, live.time + HORIZON);
     this.ahead += (guess - live.time - this.ahead) * 0.05;
     const time = mode === 'vision' ? live.time : guess;
     const pose = live.estimate.read(time);

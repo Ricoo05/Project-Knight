@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { knight, PATHS, run } from '../bench/tracking.ts';
 import { FrameClock } from '../src/core/clock.ts';
 import { SmoothedTurn } from '../src/core/filter.ts';
+import { HandEstimate } from '../src/core/hand-estimate.ts';
+import { ANGLES } from '../src/core/hand-model.ts';
 import { qDelta, qExp } from '../src/core/math.ts';
 import { random } from './synthetic.ts';
 
@@ -87,5 +89,54 @@ describe('orientation', () => {
     turn.read(594 + 25, seen);
     const off = qDelta(new Float64Array(3), at(594 + 25), seen);
     expect(Math.hypot(...off)).toBeLessThan(0.02);
+  });
+});
+
+describe('the armour on a moving hand', () => {
+  /** Shows a hand 60 times a second. A camera sees it 30 times, and each picture is known 40 ms later. */
+  const show = (x: (ms: number) => number, bend: (ms: number, picture: number) => number) => {
+    const r = random(6);
+    const estimate = new HandEstimate();
+    const shown: { t: number; x: number; bend: number }[] = [];
+    let picture = 0;
+    for (let t = 0; t < 8000; t += 1000 / 60) {
+      for (; (picture * 1000) / 30 + 40 <= t; picture++) {
+        const at = (picture * 1000) / 30;
+        const position = Float64Array.of(x(at) + r.gauss() * 0.0004, 0, -0.6);
+        const angles = new Float64Array(ANGLES).fill(bend(at, picture) + r.gauss() * 0.02);
+        estimate.push({ position, rotation: Float64Array.of(0, 0, 0, 1), angles, error: 0 }, at);
+      }
+      if (t < 500) continue;
+      const pose = estimate.read(t);
+      shown.push({ t, x: pose.position[0]!, bend: pose.angles[6]! });
+    }
+    return shown;
+  };
+  const middle = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1]!;
+
+  it('does not trail a hand that crosses the picture', () => {
+    const speed = 0.0003;
+    // Back and forth, so that it stays in the picture. Only the even stretches count.
+    const x = (ms: number) => speed * (Math.abs((ms % 2000) - 1000) - 500);
+    const late = show(x, () => 0.4)
+      .filter(({ t }) => t % 1000 > 300 && t % 1000 < 950)
+      .map((s) => ((s.x - x(s.t)) / speed) * (s.t % 2000 < 1000 ? 1 : -1));
+    expect(Math.abs(middle(late))).toBeLessThan(16);
+  });
+
+  it('stays still when the hand does', () => {
+    const shown = show(
+      () => 0,
+      () => 0.4,
+    );
+    expect(Math.max(...shown.map((s) => Math.abs(s.x)))).toBeLessThan(0.002);
+  });
+
+  it('is not thrown off by one wrong picture of a finger', () => {
+    const shown = show(
+      () => 0,
+      (_, picture) => (picture % 45 === 44 ? 1.2 : 0.4),
+    );
+    expect(Math.max(...shown.map((s) => Math.abs(s.bend - 0.4)))).toBeLessThan(0.5);
   });
 });
