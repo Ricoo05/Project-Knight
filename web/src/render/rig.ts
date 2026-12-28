@@ -80,6 +80,16 @@ export class HandRig {
     }
   }
 
+  /** Brings the whole hand `k` times as close to the camera. On screen nothing moves: it is smaller by as much. */
+  approach(k: number) {
+    const { segments, lens } = this;
+    const { joints } = this.kin;
+    for (let i = 0; i < segments.length; i++) if (i % 4 < 3) segments[i] = segments[i]! * k;
+    for (let i = 0; i < joints.length; i++) joints[i] = joints[i]! * k;
+    for (let i = 0; i < 3; i++) lens[i] = lens[i]! * k;
+    this.scale *= k;
+  }
+
   private followElbow(elbow: Vec | null, dt: number) {
     const { arm, rot } = this;
     // Without a visible elbow the forearm continues the hand and hangs down a little.

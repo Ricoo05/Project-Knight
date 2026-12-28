@@ -46,6 +46,22 @@ const CHEST = 3;
 const ARMS = 8;
 
 describe('the suit on a body', () => {
+  test('a hand on the body lies on the armour, not in it', () => {
+    const rig = watch(still({}), 1500);
+    const hand = (at: Vector3) => Array.from({ length: 21 }, () => at.toArray()).flat();
+    for (const part of [HELMET, CHEST]) {
+      const inside = spot(rig, part);
+      inside.y -= 0.05;
+      const k = rig.room(hand(inside));
+      expect(k).toBeLessThan(0.95);
+      expect(k).toBeGreaterThan(0.6);
+      // Once it is there, it stays there.
+      expect(rig.room(hand(inside.clone().multiplyScalar(k)))).toBeGreaterThan(0.99);
+    }
+    expect(rig.room(hand(new Vector3(0, -0.1, -0.35)))).toBe(1);
+    expect(rig.room(hand(new Vector3(0.6, 0.2, -1)))).toBe(1);
+  });
+
   for (const [name, pose] of Object.entries(poses)) {
     test(`covers a person: ${name}`, () => {
       const rig = watch(still(pose), 1500);

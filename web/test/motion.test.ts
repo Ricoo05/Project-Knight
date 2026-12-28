@@ -20,6 +20,22 @@ describe('camera clock', () => {
     expect(spread).toBeLessThan(4.5);
   });
 
+  it('does not take a late picture for a lost one', () => {
+    const r = random(9);
+    const clock = new FrameClock();
+    let missed = 0;
+    let off = 0;
+    for (let i = 0; i < 900; i++) {
+      const late = r.next() < 0.08 ? 14 + 10 * r.next() : 2 * r.next();
+      const beat = clock.tick(i * 33.333 + late);
+      if (i <= 60) continue;
+      missed += beat.missed;
+      off = Math.max(off, Math.abs(beat.time - i * 33.333));
+    }
+    expect(missed).toBe(0);
+    expect(off).toBeLessThan(6);
+  });
+
   it('keeps time through dropped frames', () => {
     const clock = new FrameClock();
     let beat = clock.tick(0);

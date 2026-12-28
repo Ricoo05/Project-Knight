@@ -262,6 +262,7 @@ export class Stage {
       const { rig } = actor;
       armour.assembly = actor.assembly;
       armour.power = actor.power;
+      armour.front = beam.material.uniforms.uFront!.value = !!body && body.assembly > 0;
       armour.place(rig);
       light++;
       this.centre.add(this.v.fromArray(rig.kin.joints, 27));
@@ -455,14 +456,15 @@ function makeBeam() {
     blending: AdditiveBlending,
     premultipliedAlpha: true,
     side: DoubleSide,
-    uniforms: { uAge: { value: 0 } },
+    uniforms: { uAge: { value: 0 }, uFront: { value: false } },
     vertexShader: /* glsl */ `
-      varying float vAlong; varying vec3 vN, vV;
+      uniform bool uFront; varying float vAlong; varying vec3 vN, vV;
       void main() {
         vAlong = position.y / 1.3;
         vec4 p = modelViewMatrix * vec4(position, 1.);
         vN = normalMatrix * normal; vV = -p.xyz;
         gl_Position = projectionMatrix * p;
+        if (uFront) gl_Position.z = .5 * (gl_Position.z - gl_Position.w);
       }`,
     fragmentShader: /* glsl */ `
       uniform float uAge; varying float vAlong; varying vec3 vN, vV;

@@ -49,6 +49,8 @@ export interface HandView {
   pinch: number;
   /** Cosine towards the viewer. */
   facing: number;
+  /** How much closer than measured it is drawn, so that it stays in front of the suit. */
+  near: number;
 }
 
 export type KnightEvent = SuitEvent | BodyEvent | 'finish' | 'armed' | 'released' | 'press' | 'mode';
@@ -261,6 +263,7 @@ export class Knight {
       distance: 0,
       pinch: 0,
       facing: 0,
+      near: 1,
     };
   }
 
@@ -471,6 +474,7 @@ export class Knight {
     this.faceTime = face?.time ?? 0;
     this.bodyTime = body?.time ?? 0;
     if (suit.assembly === 0 && !suited) return null;
+    for (const side of SIDES) this.lift(views[side], dt);
     const wrist = (v: HandView) => (v.live ? v.rig.kin.joints : null);
     const wrists: Wrists = [wrist(views.right), wrist(views.left)];
     rig.update(t - this.delay, dt, wrists);
@@ -478,6 +482,16 @@ export class Knight {
     const hidden = stage.view === 'vision' || showing() === 'elements' || !rig.anybody;
     if (hidden || suit.assembly === 0) return null;
     return { rig, assembly: suit.assembly, power: suit.power, eyes: suit.eyes };
+  }
+
+  /** A hand on the body lies on the armour, not in it: measured a little too far away, it comes closer. */
+  private lift(v: HandView, dt: number) {
+    if (!v.live) {
+      v.near = 1;
+      return;
+    }
+    v.near += (this.body.rig.room(v.rig.kin.joints) - v.near) * (1 - Math.exp(-dt / 90));
+    if (v.near < 0.999) v.rig.approach(v.near);
   }
 
   /** The light of the helmet stays on the face, or in the middle while there is none. */
